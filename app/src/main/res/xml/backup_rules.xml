@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 and older: never back up keys, facts, notes, expenses, memory, reminders or the licence id. -->
+<full-backup-content>
+    <exclude domain="sharedpref" path="sona_secure.xml" />
+    <exclude domain="sharedpref" path="sona_secure_backup.xml" />
+    <exclude domain="sharedpref" path="sona_prefs.xml" />
+    <exclude domain="sharedpref" path="sona_memory.xml" />
+    <exclude domain="sharedpref" path="sona_install.xml" />
+    <exclude domain="database" path="." />
+</full-backup-content>

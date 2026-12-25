@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="screen_agent_description">Optional screen control for this direct build. It acts only after you turn it on in Sona, ask for each action and say yes. It shows a Stop notice while acting, keeps a local action log, and never acts on banking, payment, password or OTP screens.</string>
+</resources>

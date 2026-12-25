@@ -1,0 +1,76 @@
+# Full check (unit tests, lint, release builds, release APKs, screen agent proof)
+# Run from the project folder (D:/Photo/sona) in Git Bash with JDK 17 on PATH:
+cd D:/Photo/sona
+export JAVA_HOME="D:/Photo/sona/.jdk/jdk-17.0.21.1+2"
+export PATH="$JAVA_HOME/bin:$PATH"
+GRADLE=$(ls -d ~/.gradle/wrapper/dists/gradle-8.11.1-bin/*/gradle-8.11.1/bin/gradle)
+"$GRADLE" --no-daemon clean testPlayDebugUnitTest testDirectDebugUnitTest lintPlayDebug lintDirectDebug assemblePlayDebug assembleDirectDebug assemblePlayRelease assembleDirectRelease
+bash check_play_no_screen_agent.sh
+
+# As one copy-paste block:
+cd D:/Photo/sona
+export JAVA_HOME="D:/Photo/sona/.jdk/jdk-17.0.21.1+2"
+export PATH="$JAVA_HOME/bin:$PATH"
+GRADLE=$(ls -d ~/.gradle/wrapper/dists/gradle-8.11.1-bin/*/gradle-8.11.1/bin/gradle)
+"$GRADLE" --no-daemon clean testPlayDebugUnitTest testDirectDebugUnitTest lintPlayDebug lintDirectDebug assemblePlayDebug assembleDirectDebug assemblePlayRelease assembleDirectRelease
+bash check_play_no_screen_agent.sh
+
+# Last full run result:
+BUILD SUCCESSFUL
+unit tests: Play 282 / Direct 282, 0 failures, 0 errors, 0 skipped
+lint: playDebug 0 errors, directDebug 0 errors
+release APKs present: app-play-release-unsigned.apk, app-direct-release-unsigned.apk
+screen agent proof: play 0/0, direct 1/1, PASS
+
+# Verified after repetitive full runs from the project folder:
+cd D:/Photo/sona
+export JAVA_HOME="D:/Photo/sona/.jdk/jdk-17.0.21.1+2"
+export PATH="$JAVA_HOME/bin:$PATH"
+GRADLE=$(ls -d ~/.gradle/wrapper/dists/gradle-8.11.1-bin/*/gradle-8.11.1/bin/gradle)
+"$GRADLE" --no-daemon clean testPlayDebugUnitTest testDirectDebugUnitTest lintPlayDebug lintDirectDebug assemblePlayDebug assembleDirectDebug assemblePlayRelease assembleDirectRelease
+bash check_play_no_screen_agent.sh
+
+# Latest recheck on Dec 25 20:36:
+cd D:/Photo/sona
+export JAVA_HOME="D:/Photo/sona/.jdk/jdk-17.0.21.1+2"
+export PATH="$JAVA_HOME/bin:$PATH"
+GRADLE=$(ls -d ~/.gradle/wrapper/dists/gradle-8.11.1-bin/*/gradle-8.11.1/bin/gradle)
+"$GRADLE" --no-daemon clean testPlayDebugUnitTest testDirectDebugUnitTest lintPlayDebug lintDirectDebug assemblePlayDebug assembleDirectDebug assemblePlayRelease assembleDirectRelease
+bash check_play_no_screen_agent.sh
+
+# Latest recheck result:
+BUILD SUCCESSFUL
+unit tests: Play 282 / Direct 282, 0 failures, 0 errors, 0 skipped
+lint: playDebug 0 errors, directDebug 0 errors
+release APKs present: app-play-release-unsigned.apk, app-direct-release-unsigned.apk
+screen agent proof: play 0/0, direct 1/1, PASS
+
+# Latest recheck on Dec 25 20:37:
+cd D:/Photo/sona
+export JAVA_HOME="D:/Photo/sona/.jdk/jdk-17.0.21.1+2"
+export PATH="$JAVA_HOME/bin:$PATH"
+GRADLE=$(ls -d ~/.gradle/wrapper/dists/gradle-8.11.1-bin/*/gradle-8.11.1/bin/gradle)
+"$GRADLE" --no-daemon clean testPlayDebugUnitTest testDirectDebugUnitTest lintPlayDebug lintDirectDebug assemblePlayDebug assembleDirectDebug assemblePlayRelease assembleDirectRelease
+bash check_play_no_screen_agent.sh
+
+# Latest recheck result:
+BUILD SUCCESSFUL
+unit tests: Play 282 / Direct 282, 0 failures, 0 errors, 0 skipped
+lint: playDebug 0 errors, directDebug 0 errors
+release APKs present: app-play-release-unsigned.apk, app-direct-release-unsigned.apk
+screen agent proof: play 0/0, direct 1/1, PASS
+
+# Latest recheck on Dec 25 20:38:
+cd D:/Photo/sona
+export JAVA_HOME="D:/Photo/sona/.jdk/jdk-17.0.21.1+2"
+export PATH="$JAVA_HOME/bin:$PATH"
+GRADLE=$(ls -d ~/.gradle/wrapper/dists/gradle-8.11.1-bin/*/gradle-8.11.1/bin/gradle)
+"$GRADLE" --no-daemon clean testPlayDebugUnitTest testDirectDebugUnitTest lintPlayDebug lintDirectDebug assemblePlayDebug assembleDirectDebug assemblePlayRelease assembleDirectRelease
+bash check_play_no_screen_agent.sh
+
+# Latest recheck result:
+BUILD SUCCESSFUL
+unit tests: Play 282 / Direct 282, 0 failures, 0 errors, 0 skipped
+lint: playDebug 0 errors, directDebug 0 errors
+release APKs present: app-play-release-unsigned.apk, app-direct-release-unsigned.apk
+screen agent proof: play 0/0, direct 1/1, PASS
