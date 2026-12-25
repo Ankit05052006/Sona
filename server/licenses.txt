@@ -1,0 +1,4 @@
+# One device licence id per line.
+# A single line with * allows every device (use this only for testing).
+test-device
+60557296599565db

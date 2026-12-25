@@ -1,0 +1,300 @@
+{"question": "What is the capital of France?", "type": "fact", "lang": "en-US"}
+{"question": "Who wrote Hamlet?", "type": "fact", "lang": "en-US"}
+{"question": "What is 15 + 27?", "type": "calculation", "lang": "en-US"}
+{"question": "How do I bake a cake?", "type": "how-to", "lang": "en-US"}
+{"question": "What is a black hole?", "type": "definition", "lang": "en-US"}
+{"question": "Tell me a joke", "type": "small-talk", "lang": "en-US"}
+{"question": "What time is it?", "type": "command", "lang": "en-US"}
+{"question": "Should I take an umbrella today?", "type": "fact", "lang": "en-US"}
+{"question": "Best phone under 30000 rupees", "type": "advice", "lang": "en-US"}
+{"question": "Latest news headlines", "type": "small-talk", "lang": "en-US"}
+{"question": "Translate hello to Spanish", "type": "fact", "lang": "en-US"}
+{"question": "How many days are in a leap year?", "type": "fact", "lang": "en-US"}
+{"question": "Who is the prime minister of India?", "type": "calculation", "lang": "en-US"}
+{"question": "What is the weather in Delhi?", "type": "how-to", "lang": "en-US"}
+{"question": "Latest cricket score", "type": "definition", "lang": "en-US"}
+{"question": "How are you?", "type": "small-talk", "lang": "en-US"}
+{"question": "Thank you so much", "type": "command", "lang": "en-US"}
+{"question": "Open camera", "type": "fact", "lang": "en-US"}
+{"question": "Set an alarm for 7:30", "type": "advice", "lang": "en-US"}
+{"question": "What can you do?", "type": "small-talk", "lang": "en-US"}
+{"question": "फ्रांस की राजधानी क्या है?", "type": "fact", "lang": "hi-IN"}
+{"question": "हमलेट किसने लिखा?", "type": "fact", "lang": "hi-IN"}
+{"question": "15 और 27 का जोड़ कितना है?", "type": "calculation", "lang": "hi-IN"}
+{"question": "केक कैसे बनाऊँ?", "type": "how-to", "lang": "hi-IN"}
+{"question": "ब्लैक होल क्या है?", "type": "definition", "lang": "hi-IN"}
+{"question": "एक चुटकुला सुनाओ", "type": "small-talk", "lang": "hi-IN"}
+{"question": "अभी समय क्या है?", "type": "command", "lang": "hi-IN"}
+{"question": "आज छाता लेना चाहिए?", "type": "fact", "lang": "hi-IN"}
+{"question": "30000 रुपये से कम में सबसे अच्छा फ़ोन", "type": "advice", "lang": "hi-IN"}
+{"question": "मेरा नाम रमेश है", "type": "small-talk", "lang": "hi-IN"}
+{"question": "ফ্রান্সের রাজধানী কী?", "type": "fact", "lang": "bn-IN"}
+{"question": "হ্যামলেট কে লিখেছেন?", "type": "fact", "lang": "bn-IN"}
+{"question": "১৫ + ২৭ কত?", "type": "calculation", "lang": "bn-IN"}
+{"question": "কেক কীভাবে বানাব?", "type": "how-to", "lang": "bn-IN"}
+{"question": "ব্ল্যাক হোল কী?", "type": "definition", "lang": "bn-IN"}
+{"question": "একটা কৌতুক শোনাও", "type": "small-talk", "lang": "bn-IN"}
+{"question": "এখন সময় কত?", "type": "command", "lang": "bn-IN"}
+{"question": "আজ ছাতা নেওয়া উচিত?", "type": "fact", "lang": "bn-IN"}
+{"question": "আমার নাম রাহুল", "type": "advice", "lang": "bn-IN"}
+{"question": "பிரான்சின் தலைநகரம் எது?", "type": "fact", "lang": "ta-IN"}
+{"question": "ஹாம்லெட்டை எழுதியவர் யார்?", "type": "fact", "lang": "ta-IN"}
+{"question": "15 + 27 எவ்வளவு?", "type": "calculation", "lang": "ta-IN"}
+{"question": "கேக் எப்படி செய்வது?", "type": "how-to", "lang": "ta-IN"}
+{"question": "கருந்துளை என்றால் என்ன?", "type": "definition", "lang": "ta-IN"}
+{"question": "ஒரு நகைச்சுவை சொல்லுங்கள்", "type": "small-talk", "lang": "ta-IN"}
+{"question": "இப்போது மணி என்ன?", "type": "command", "lang": "ta-IN"}
+{"question": "என் பெயர் இராமன்", "type": "fact", "lang": "ta-IN"}
+{"question": "ఫ్రాన్స్ రాజధాని ఏది?", "type": "fact", "lang": "te-IN"}
+{"question": "హ్యామ్లెట్ ఎవరు రాశారు?", "type": "fact", "lang": "te-IN"}
+{"question": "15 + 27 ఎంత?", "type": "calculation", "lang": "te-IN"}
+{"question": "కేక్ ఎలా తయారు చేస్తారు?", "type": "how-to", "lang": "te-IN"}
+{"question": "బ్లాక్ హోల్ అంటే ఏమిటి?", "type": "definition", "lang": "te-IN"}
+{"question": "ఒక జోక్ చెప్పండి", "type": "small-talk", "lang": "te-IN"}
+{"question": "ఇప్పుడు సమయం ఎంత?", "type": "command", "lang": "te-IN"}
+{"question": "నా పేరు రమణ్", "type": "fact", "lang": "te-IN"}
+{"question": "फ्रान्सची राजधानी काय आहे?", "type": "fact", "lang": "mr-IN"}
+{"question": "हॅमलेट कोणी लिहिले?", "type": "fact", "lang": "mr-IN"}
+{"question": "१५ + २७ किती?", "type": "calculation", "lang": "mr-IN"}
+{"question": "केक कसा बनवायचा?", "type": "how-to", "lang": "mr-IN"}
+{"question": "ब्लॅक होल म्हणजे काय?", "type": "definition", "lang": "mr-IN"}
+{"question": "एक विनोद सांग", "type": "small-talk", "lang": "mr-IN"}
+{"question": "आता वेळ किती वाजले?", "type": "command", "lang": "mr-IN"}
+{"question": "माझे नाव रमेश आहे", "type": "fact", "lang": "mr-IN"}
+{"question": "ફ્રાન્સની રાજધાની શું છે?", "type": "fact", "lang": "gu-IN"}
+{"question": "હેમ્લેટ કોણે લખ્યું?", "type": "fact", "lang": "gu-IN"}
+{"question": "૧૫ + ૨૭ કેટલા?", "type": "calculation", "lang": "gu-IN"}
+{"question": "કેક કેવી રીતે બનાવવી?", "type": "how-to", "lang": "gu-IN"}
+{"question": "બ્લેક હોલ શું છે?", "type": "definition", "lang": "gu-IN"}
+{"question": "એક મજાક કહો", "type": "small-talk", "lang": "gu-IN"}
+{"question": "અત્યારે સમય શું છે?", "type": "command", "lang": "gu-IN"}
+{"question": "મારું નામ રામ છે", "type": "fact", "lang": "gu-IN"}
+{"question": "ಫ್ರಾನ್ಸ್‌ನ ರಾಜಧಾನಿ ಯಾವುದು?", "type": "fact", "lang": "kn-IN"}
+{"question": "ಹ್ಯಾಮ್ಲೆಟ್ ಬರೆದವರು ಯಾರು?", "type": "fact", "lang": "kn-IN"}
+{"question": "15 + 27 ಎಷ್ಟು?", "type": "calculation", "lang": "kn-IN"}
+{"question": "ಕೇಕ್ ಹೇಗೆ ಮಾಡುವುದು?", "type": "how-to", "lang": "kn-IN"}
+{"question": "ಬ್ಲಾಕ್ ಹೋಲ್ ಎಂದರೇನು?", "type": "definition", "lang": "kn-IN"}
+{"question": "ಒಂದು ಹಾಸ್ಯ ಹೇಳಿ", "type": "small-talk", "lang": "kn-IN"}
+{"question": "ಈಗ ಸಮಯ ಎಷ್ಟು?", "type": "command", "lang": "kn-IN"}
+{"question": "ನನ್ನ ಹೆಸರು ರಾಮ", "type": "fact", "lang": "kn-IN"}
+{"question": "ഫ്രാൻസിന്റെ തലസ്ഥാനം ഏതാണ്?", "type": "fact", "lang": "ml-IN"}
+{"question": "ഹാംലെറ്റ് എഴുതിയത് ആരാണ്?", "type": "fact", "lang": "ml-IN"}
+{"question": "15 + 27 എത്ര?", "type": "calculation", "lang": "ml-IN"}
+{"question": "കേക്ക് എങ്ങനെ ഉണ്ടാക്കാം?", "type": "how-to", "lang": "ml-IN"}
+{"question": "ബ്ലാക്ക് ഹോൾ എന്താണ്?", "type": "definition", "lang": "ml-IN"}
+{"question": "ഒരു തമാശ പറയൂ", "type": "small-talk", "lang": "ml-IN"}
+{"question": "ഇപ്പോൾ സമയം എത്ര?", "type": "command", "lang": "ml-IN"}
+{"question": "എന്റെ പേര് രമേശ്", "type": "fact", "lang": "ml-IN"}
+{"question": "ਫਰਾਂਸ ਦੀ ਰਾਜਧਾਨੀ ਕੀ ਹੈ?", "type": "fact", "lang": "pa-IN"}
+{"question": "ਹੈਮਲੈਟ ਕਿਸਨੇ ਲਿਖਿਆ?", "type": "fact", "lang": "pa-IN"}
+{"question": "15 + 27 ਕਿੰਨਾ?", "type": "calculation", "lang": "pa-IN"}
+{"question": "ਕੇਕ ਕਿਵੇਂ ਬਣਾਈਏ?", "type": "how-to", "lang": "pa-IN"}
+{"question": "ਬਲੈਕ ਹੋਲ ਕੀ ਹੈ?", "type": "definition", "lang": "pa-IN"}
+{"question": "ਇੱਕ ਮਜ਼ਾਕ ਸੁਣਾਓ", "type": "small-talk", "lang": "pa-IN"}
+{"question": "ਹੁਣ ਸਮਾਂ ਕਿੰਨਾ ਹੈ?", "type": "command", "lang": "pa-IN"}
+{"question": "ਮੇਰਾ ਨਾਮ ਰਾਮ ਹੈ", "type": "fact", "lang": "pa-IN"}
+{"question": "ଫ୍ରାନ୍ସର ରାଜଧାନୀ କ’ଣ?", "type": "fact", "lang": "or-IN"}
+{"question": "ହ୍ୟାମଲେଟ୍ କିଏ ଲେଖିଛନ୍ତି?", "type": "fact", "lang": "or-IN"}
+{"question": "15 + 27 କେତେ?", "type": "calculation", "lang": "or-IN"}
+{"question": "କେକ୍ କିପରି ବନାଇବା?", "type": "how-to", "lang": "or-IN"}
+{"question": "ବ୍ଲାକ୍ ହୋଲ୍ କ’ଣ?", "type": "definition", "lang": "or-IN"}
+{"question": "ଗୋଟିଏ ମଜା କୁହ", "type": "small-talk", "lang": "or-IN"}
+{"question": "ବର୍ତ୍ତମାନ ସମୟ କେତେ?", "type": "command", "lang": "or-IN"}
+{"question": "ମୋ ନାମ ରହ୍ତ", "type": "fact", "lang": "or-IN"}
+{"question": "ফ্ৰান্সৰ ৰাজধানী কি?", "type": "fact", "lang": "as-IN"}
+{"question": "হেমলেট কোনে লিখিছে?", "type": "fact", "lang": "as-IN"}
+{"question": "১৫ + ২৭ কিমান?", "type": "calculation", "lang": "as-IN"}
+{"question": "কেক কেনেকৈ বনাব?", "type": "how-to", "lang": "as-IN"}
+{"question": "ব্লেক হোল কি?", "type": "definition", "lang": "as-IN"}
+{"question": "এটা ধেমালি কোৱা", "type": "small-talk", "lang": "as-IN"}
+{"question": "এতিয়া সময় কিমান?", "type": "command", "lang": "as-IN"}
+{"question": "মোৰ নাম ৰহিত", "type": "fact", "lang": "as-IN"}
+{"question": "فرانس کا دارالحکومت کیا ہے؟", "type": "fact", "lang": "ur-IN"}
+{"question": "ہیملیٹ کس نے لکھا؟", "type": "fact", "lang": "ur-IN"}
+{"question": "15 + 27 کتنا ہے؟", "type": "calculation", "lang": "ur-IN"}
+{"question": "کیک کیسے بنائیں؟", "type": "how-to", "lang": "ur-IN"}
+{"question": "بلیک ہول کیا ہے؟", "type": "definition", "lang": "ur-IN"}
+{"question": "ایک مذاق سناؤ", "type": "small-talk", "lang": "ur-IN"}
+{"question": "اب وقت کیا ہے؟", "type": "command", "lang": "ur-IN"}
+{"question": "میرا نام حسن ہے", "type": "fact", "lang": "ur-IN"}
+{"question": "फ्रांसस्य राजधानी का?", "type": "fact", "lang": "sa-IN"}
+{"question": "हैम्लेटं केन लिखितम्?", "type": "fact", "lang": "sa-IN"}
+{"question": "१५ + २७ कः?", "type": "calculation", "lang": "sa-IN"}
+{"question": "केयकं कथं निर्मापयामि?", "type": "how-to", "lang": "sa-IN"}
+{"question": "कृष्णविवरं किम्?", "type": "definition", "lang": "sa-IN"}
+{"question": "हास्यं वद", "type": "small-talk", "lang": "sa-IN"}
+{"question": "इदानीं समयः कः?", "type": "command", "lang": "sa-IN"}
+{"question": "मम नाम रामः", "type": "fact", "lang": "sa-IN"}
+{"question": "फ्रान्सको राजधानी के हो?", "type": "fact", "lang": "ne-IN"}
+{"question": "ह्याम्लेट कसले लेख्यो?", "type": "fact", "lang": "ne-IN"}
+{"question": "१५ + २७ कति हुन्छ?", "type": "calculation", "lang": "ne-IN"}
+{"question": "केक कसरी बनाउने?", "type": "how-to", "lang": "ne-IN"}
+{"question": "ब्ल्याक होल के हो?", "type": "definition", "lang": "ne-IN"}
+{"question": "एउटा ठट्टा भन", "type": "small-talk", "lang": "ne-IN"}
+{"question": "अहिले समय कति?", "type": "command", "lang": "ne-IN"}
+{"question": "मेरो नाम राम हो", "type": "fact", "lang": "ne-IN"}
+{"question": "فرانسٗ ہُنٛز دارالخلافت چھُہ کیاہ؟", "type": "fact", "lang": "ks-IN"}
+{"question": "ہیملیٹ کوٚسہٕ لؠکھ؟", "type": "fact", "lang": "ks-IN"}
+{"question": "15 + 27 کتہٕ؟", "type": "calculation", "lang": "ks-IN"}
+{"question": "کیٚک کٔسہٕ بناوہ؟", "type": "how-to", "lang": "ks-IN"}
+{"question": "بلیک ہول کیاہ چھُہ؟", "type": "definition", "lang": "ks-IN"}
+{"question": "اکھ ڈڈ سناوہہ", "type": "small-talk", "lang": "ks-IN"}
+{"question": "حٲضہ وَقٕت کیاہ چھُہ؟", "type": "command", "lang": "ks-IN"}
+{"question": "مہے ناو حسن چھُہ", "type": "fact", "lang": "ks-IN"}
+{"question": "फ्रान्साची राजधानी कसली?", "type": "fact", "lang": "kok-IN"}
+{"question": "हॅमलेट कोणें बरोयलें?", "type": "fact", "lang": "kok-IN"}
+{"question": "15 + 27 कितले?", "type": "calculation", "lang": "kok-IN"}
+{"question": "केक कसो काढचो?", "type": "how-to", "lang": "kok-IN"}
+{"question": "ब्लॅक होल म्हणल्यार कितें?", "type": "definition", "lang": "kok-IN"}
+{"question": "एक विनोद सांग", "type": "small-talk", "lang": "kok-IN"}
+{"question": "आतां वेळ कितलो?", "type": "command", "lang": "kok-IN"}
+{"question": "माझें नांव राम", "type": "fact", "lang": "kok-IN"}
+{"question": "फ्रान्सक राजधानी की अछी?", "type": "fact", "lang": "mai-IN"}
+{"question": "हैमलेट के लिखलक?", "type": "fact", "lang": "mai-IN"}
+{"question": "१५ + २७ कतेक?", "type": "calculation", "lang": "mai-IN"}
+{"question": "केक कोना बनाबै?", "type": "how-to", "lang": "mai-IN"}
+{"question": "ब्लैक होल की छैक?", "type": "definition", "lang": "mai-IN"}
+{"question": "एक ठिठोली सुनाऊ", "type": "small-talk", "lang": "mai-IN"}
+{"question": "ऐखन समय कतेक?", "type": "command", "lang": "mai-IN"}
+{"question": "हमर नाम राम अछि", "type": "fact", "lang": "mai-IN"}
+{"question": "ꯐ꯭ꯔꯥꯟꯁꯤ ꯔꯥꯖꯙꯥꯅꯤ ꯀꯗꯥꯏꯅꯣ?", "type": "fact", "lang": "mni-IN"}
+{"question": "ꯍꯦꯃ꯭ꯂꯦꯠ ꯀꯅꯥ ꯏꯕꯝꯝꯤ?", "type": "fact", "lang": "mni-IN"}
+{"question": "15 + 27 ꯀꯦꯕꯕ꯭?", "type": "calculation", "lang": "mni-IN"}
+{"question": "ꯀꯦꯛ ꯀꯦꯟꯅ ꯁꯦꯝꯕꯒꯅꯤ?", "type": "how-to", "lang": "mni-IN"}
+{"question": "ꯕ꯭ꯂꯦꯛ ꯍꯣꯜ ꯑꯗꯨ ꯀꯔꯤ?", "type": "definition", "lang": "mni-IN"}
+{"question": "ꯅꯣꯛꯁꯤꯟꯕ ꯑꯃꯥ ꯍꯥꯏꯌꯦ", "type": "small-talk", "lang": "mni-IN"}
+{"question": "ꯍꯧꯖꯤꯛ ꯃꯇꯝ ꯀꯕ꯭?", "type": "command", "lang": "mni-IN"}
+{"question": "ꯑꯔꯣꯏꯕ ꯃꯤꯡ ꯂꯦꯟꯃꯤꯟ", "type": "fact", "lang": "mni-IN"}
+{"question": "France ni rajdhani ma?", "type": "fact", "lang": "brx-IN"}
+{"question": "Hamlet auni sombo?", "type": "fact", "lang": "brx-IN"}
+{"question": "15 + 27 ma?", "type": "calculation", "lang": "brx-IN"}
+{"question": "Cake ma jaba?", "type": "how-to", "lang": "brx-IN"}
+{"question": "Black hole ma?", "type": "definition", "lang": "brx-IN"}
+{"question": "Ekta gamja buidi ho", "type": "small-talk", "lang": "brx-IN"}
+{"question": "Daboi som ma?", "type": "command", "lang": "brx-IN"}
+{"question": "Ma nang Ram", "type": "fact", "lang": "brx-IN"}
+{"question": "फ्रांस दी राजधानी की ऐ?", "type": "fact", "lang": "doi-IN"}
+{"question": "हैमलेट किसनें लिखिया?", "type": "fact", "lang": "doi-IN"}
+{"question": "15 + 27 किन्ना?", "type": "calculation", "lang": "doi-IN"}
+{"question": "केक किमें बनाइએ?", "type": "how-to", "lang": "doi-IN"}
+{"question": "ब्लैक होल की ऐ?", "type": "definition", "lang": "doi-IN"}
+{"question": "इक मजाक स्णाउ", "type": "small-talk", "lang": "doi-IN"}
+{"question": "Filhaal समा किन्ना?", "type": "command", "lang": "doi-IN"}
+{"question": "मेरा नां रामा ऐ", "type": "fact", "lang": "doi-IN"}
+{"question": "ᱯᱷᱨᱟᱱᱥ ᱨᱮᱭᱟᱜ ᱨᱟᱡᱲᱟᱱᱤ ᱪᱮᱫ?", "type": "fact", "lang": "sat-IN"}
+{"question": "ᱦᱟᱢᱞᱮᱴ ᱚᱞ ᱟᱠᱟᱫᱟᱭ?", "type": "fact", "lang": "sat-IN"}
+{"question": "15 + 27 ᱪᱮᱫ?", "type": "calculation", "lang": "sat-IN"}
+{"question": "ᱠᱮᱠ ᱪᱮᱫ ᱞᱮᱠᱟ ᱵᱮᱱᱟᱣᱟ?", "type": "how-to", "lang": "sat-IN"}
+{"question": "ᱵᱞᱟᱠ ᱦᱳᱞ ᱪᱮᱫ?", "type": "definition", "lang": "sat-IN"}
+{"question": "ᱢᱤᱫ ᱨᱟᱱᱰᱤ ᱞᱟᱹᱭ ᱢᱮ", "type": "small-talk", "lang": "sat-IN"}
+{"question": "ᱱᱤᱛᱚᱜ ᱚᱠᱛᱚ ᱪᱮᱫ?", "type": "command", "lang": "sat-IN"}
+{"question": "ᱤᱧᱟᱜ ᱧᱩᱛᱩᱢ ᱨᱟᱢ", "type": "fact", "lang": "sat-IN"}
+{"question": "فرانس جي راڄڌاني ڇا آهي؟", "type": "fact", "lang": "sd-IN"}
+{"question": "هيمليٽ ڪن لکيو؟", "type": "fact", "lang": "sd-IN"}
+{"question": "15 + 27 ڪيترو؟", "type": "calculation", "lang": "sd-IN"}
+{"question": "ڪيڪ ڪيئن ٺاهجي؟", "type": "how-to", "lang": "sd-IN"}
+{"question": "بليڪ هول ڇا آهي؟", "type": "definition", "lang": "sd-IN"}
+{"question": "هڪ ٺٺول ٻڌاءِ", "type": "small-talk", "lang": "sd-IN"}
+{"question": "هاڻي وقت ڇا آهي؟", "type": "command", "lang": "sd-IN"}
+{"question": "منهنجو نالو حسن آهي", "type": "fact", "lang": "sd-IN"}
+{"question": "What is the capital of Australia?", "type": "fact", "lang": "en-US"}
+{"question": "Who wrote The Odyssey?", "type": "fact", "lang": "en-US"}
+{"question": "What is 30 plus 59?", "type": "calculation", "lang": "en-US"}
+{"question": "How do I change a tyre?", "type": "how-to", "lang": "en-US"}
+{"question": "What is the water cycle?", "type": "definition", "lang": "en-US"}
+{"question": "Open WhatsApp", "type": "command", "lang": "en-US"}
+{"question": "How are you feeling today?", "type": "small-talk", "lang": "en-US"}
+{"question": "What is the weather in Canada?", "type": "current-event", "lang": "en-US"}
+{"question": "Best phone under 5000 rupees", "type": "recommendation", "lang": "en-US"}
+{"question": "What is the capital of Japan?", "type": "fact", "lang": "en-US"}
+{"question": "Who wrote The Odyssey?", "type": "fact", "lang": "en-US"}
+{"question": "What is 19 plus 67?", "type": "calculation", "lang": "en-US"}
+{"question": "How do I plant tomatoes?", "type": "how-to", "lang": "en-US"}
+{"question": "What is photosynthesis?", "type": "definition", "lang": "en-US"}
+{"question": "Open WhatsApp", "type": "command", "lang": "en-US"}
+{"question": "How are you feeling today?", "type": "small-talk", "lang": "en-US"}
+{"question": "What is the weather in Japan?", "type": "current-event", "lang": "en-US"}
+{"question": "Best headphones under 60000 rupees", "type": "recommendation", "lang": "en-US"}
+{"question": "What is the capital of Norway?", "type": "fact", "lang": "en-US"}
+{"question": "Who wrote Moby Dick?", "type": "fact", "lang": "en-US"}
+{"question": "What is 31 plus 77?", "type": "calculation", "lang": "en-US"}
+{"question": "How do I fix a tap?", "type": "how-to", "lang": "en-US"}
+{"question": "What is the water cycle?", "type": "definition", "lang": "en-US"}
+{"question": "Open calculator", "type": "command", "lang": "en-US"}
+{"question": "How are you feeling today?", "type": "small-talk", "lang": "en-US"}
+{"question": "What is the weather in Norway?", "type": "current-event", "lang": "en-US"}
+{"question": "Best headphones under 5000 rupees", "type": "recommendation", "lang": "en-US"}
+{"question": "What is the capital of Egypt?", "type": "fact", "lang": "en-US"}
+{"question": "Who wrote Hamlet?", "type": "fact", "lang": "en-US"}
+{"question": "What is 9 plus 76?", "type": "calculation", "lang": "en-US"}
+{"question": "How do I bake bread?", "type": "how-to", "lang": "en-US"}
+{"question": "What is photosynthesis?", "type": "definition", "lang": "en-US"}
+{"question": "Open WhatsApp", "type": "command", "lang": "en-US"}
+{"question": "How are you feeling today?", "type": "small-talk", "lang": "en-US"}
+{"question": "What is the weather in Germany?", "type": "current-event", "lang": "en-US"}
+{"question": "Best laptop under 30000 rupees", "type": "recommendation", "lang": "en-US"}
+{"question": "What is the capital of Norway?", "type": "fact", "lang": "en-US"}
+{"question": "Who wrote Hamlet?", "type": "fact", "lang": "en-US"}
+{"question": "What is 83 plus 56?", "type": "calculation", "lang": "en-US"}
+{"question": "How do I fix a tap?", "type": "how-to", "lang": "en-US"}
+{"question": "What is a black hole?", "type": "definition", "lang": "en-US"}
+{"question": "Open WhatsApp", "type": "command", "lang": "en-US"}
+{"question": "How are you feeling today?", "type": "small-talk", "lang": "en-US"}
+{"question": "What is the weather in Japan?", "type": "current-event", "lang": "en-US"}
+{"question": "Best laptop under 5000 rupees", "type": "recommendation", "lang": "en-US"}
+{"question": "What is the capital of Italy?", "type": "fact", "lang": "en-US"}
+{"question": "Who wrote Moby Dick?", "type": "fact", "lang": "en-US"}
+{"question": "What is 35 plus 6?", "type": "calculation", "lang": "en-US"}
+{"question": "How do I plant tomatoes?", "type": "how-to", "lang": "en-US"}
+{"question": "What is an earthquake?", "type": "definition", "lang": "en-US"}
+{"question": "Open YouTube", "type": "command", "lang": "en-US"}
+{"question": "How are you feeling today?", "type": "small-talk", "lang": "en-US"}
+{"question": "What is the weather in Egypt?", "type": "current-event", "lang": "en-US"}
+{"question": "Best phone under 60000 rupees", "type": "recommendation", "lang": "en-US"}
+{"question": "What is the capital of Norway?", "type": "fact", "lang": "en-US"}
+{"question": "Who wrote The Great Gatsby?", "type": "fact", "lang": "en-US"}
+{"question": "What is 53 plus 33?", "type": "calculation", "lang": "en-US"}
+{"question": "How do I fix a tap?", "type": "how-to", "lang": "en-US"}
+{"question": "What is the water cycle?", "type": "definition", "lang": "en-US"}
+{"question": "Open calculator", "type": "command", "lang": "en-US"}
+{"question": "How are you feeling today?", "type": "small-talk", "lang": "en-US"}
+{"question": "What is the weather in Canada?", "type": "current-event", "lang": "en-US"}
+{"question": "Best camera under 30000 rupees", "type": "recommendation", "lang": "en-US"}
+{"question": "What is the capital of Kenya?", "type": "fact", "lang": "en-US"}
+{"question": "Who wrote Pride and Prejudice?", "type": "fact", "lang": "en-US"}
+{"question": "What is 18 plus 81?", "type": "calculation", "lang": "en-US"}
+{"question": "How do I ride a bicycle?", "type": "how-to", "lang": "en-US"}
+{"question": "What is an earthquake?", "type": "definition", "lang": "en-US"}
+{"question": "Open WhatsApp", "type": "command", "lang": "en-US"}
+{"question": "How are you feeling today?", "type": "small-talk", "lang": "en-US"}
+{"question": "What is the weather in Australia?", "type": "current-event", "lang": "en-US"}
+{"question": "Best camera under 5000 rupees", "type": "recommendation", "lang": "en-US"}
+{"question": "What is the capital of Australia?", "type": "fact", "lang": "en-US"}
+{"question": "Who wrote Moby Dick?", "type": "fact", "lang": "en-US"}
+{"question": "What is 57 plus 48?", "type": "calculation", "lang": "en-US"}
+{"question": "How do I plant tomatoes?", "type": "how-to", "lang": "en-US"}
+{"question": "What is a black hole?", "type": "definition", "lang": "en-US"}
+{"question": "Open YouTube", "type": "command", "lang": "en-US"}
+{"question": "How are you feeling today?", "type": "small-talk", "lang": "en-US"}
+{"question": "What is the weather in Germany?", "type": "current-event", "lang": "en-US"}
+{"question": "Best camera under 60000 rupees", "type": "recommendation", "lang": "en-US"}
+{"question": "What is the capital of Egypt?", "type": "fact", "lang": "en-US"}
+{"question": "Who wrote Pride and Prejudice?", "type": "fact", "lang": "en-US"}
+{"question": "What is 99 plus 69?", "type": "calculation", "lang": "en-US"}
+{"question": "How do I ride a bicycle?", "type": "how-to", "lang": "en-US"}
+{"question": "What is the water cycle?", "type": "definition", "lang": "en-US"}
+{"question": "Open YouTube", "type": "command", "lang": "en-US"}
+{"question": "How are you feeling today?", "type": "small-talk", "lang": "en-US"}
+{"question": "What is the weather in Australia?", "type": "current-event", "lang": "en-US"}
+{"question": "Best phone under 5000 rupees", "type": "recommendation", "lang": "en-US"}
+{"question": "What is the capital of Italy?", "type": "fact", "lang": "en-US"}
+{"question": "Who wrote The Odyssey?", "type": "fact", "lang": "en-US"}
+{"question": "What is 91 plus 60?", "type": "calculation", "lang": "en-US"}
+{"question": "How do I bake bread?", "type": "how-to", "lang": "en-US"}
+{"question": "What is an earthquake?", "type": "definition", "lang": "en-US"}
+{"question": "Open calculator", "type": "command", "lang": "en-US"}
+{"question": "How are you feeling today?", "type": "small-talk", "lang": "en-US"}
+{"question": "What is the weather in Kenya?", "type": "current-event", "lang": "en-US"}
+{"question": "Best camera under 60000 rupees", "type": "recommendation", "lang": "en-US"}
+{"question": "What is the capital of Brazil?", "type": "fact", "lang": "en-US"}
+{"question": "Who wrote The Great Gatsby?", "type": "fact", "lang": "en-US"}
