@@ -1,12 +1,27 @@
 #!/bin/sh
-set -e
+# Manual GitHub setup helper for main branch protection on the Sona repo.
+# This file documents the intended rule. It is not an automated setup.
+# Run it only after you set GITHUB_TOKEN and confirm you have admin access.
+#
+# Repository: https://github.com/Ankit05052006/Sona
+# Branch: main
+#
+# Intended protection:
+# - Require a pull request before merging
+# - No approval requirement right now (one-person repo)
+# - Dismiss stale pull request approvals when new commits are pushed
+# - Block force pushes
+# - Block branch deletion
+# - Enforce the rule for administrators too
+#
+# If you want approvals later, set required_approving_review_count to 1 or more.
 
 OWNER="Ankit05052006"
 REPO="Sona"
 BRANCH="main"
 TOKEN="${GITHUB_TOKEN}"
 
-if [ -z "$TOKEN" ]; then
+if [ -z "${GITHUB_TOKEN}" ]; then
   echo "ERROR: set GITHUB_TOKEN"
   exit 1
 fi
@@ -29,9 +44,9 @@ BODY='{
 curl -s -o /tmp/github_branch_protection_response.json \
   -w "%{http_code}\n" \
   -X PUT \
-  -H "Authorization: Bearer $TOKEN" \
+  -H "Authorization: Bearer ${GITHUB_TOKEN}" \
   -H "Accept: application/vnd.github+json" \
   -H "X-GitHub-Api-Version: 2022-11-28" \
   -H "Content-Type: application/json" \
-  -d "$BODY" \
-  "https://api.github.com/repos/$OWNER/$REPO/branches/$BRANCH/protection"
+  -d "${BODY}" \
+  "https://api.github.com/repos/${OWNER}/${REPO}/branches/${BRANCH}/protection"
