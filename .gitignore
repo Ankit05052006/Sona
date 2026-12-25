@@ -10,3 +10,5 @@ build.log
 server/usage.log
 .kotlin/
 server/__pycache__/
+.kotlin/
+server/__pycache__/
