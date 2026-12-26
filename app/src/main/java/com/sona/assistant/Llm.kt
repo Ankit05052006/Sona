@@ -77,22 +77,18 @@ object Llm {
             Log.w(TAG, "prompt call failed", e)
             val raw = e.message ?: "unknown"
             Prefs.setLastError(c, "Prompt: $raw")
-            when {
-                raw.contains("429") ->
-                    "The free AI limit is full for now. Wait a minute and try again."
-                raw.contains("401") || raw.contains("403") ->
-                    "My model key did not work. Check the key and provider in Settings."
-                else -> "I could not reach my brain. $raw"
-            }
+            AiErrorText.friendly(raw)
         }
     }
 
-    /** One model call. With [withTools] the request offers Sona's tool list too. */
+    /** One model call. With [withTools] the request offers Sona's tool list too.
+     *  [onSentence] gets each finished sentence as it streams in, for early speech. */
     suspend fun turn(
         c: Context,
         question: String,
         language: String?,
-        withTools: Boolean
+        withTools: Boolean,
+        onSentence: ((String) -> Unit)? = null
     ): ModelTurn = withContext(Dispatchers.IO) {
         if (Prefs.localOnly(c)) {
             return@withContext ModelTurn.Problem(
@@ -108,10 +104,17 @@ object Llm {
             val userText = if (history.isBlank()) question else "$history\nUser: $question"
             val system = if (withTools) systemPrompt(c, language) + " " + toolRule()
             else systemPrompt(c, language)
+            val splitter = if (onSentence != null) SentenceStream() else null
             val reply = complete(
                 c, system, userText, 300,
-                if (withTools) ToolRegistry.jsonSchema() else null
+                if (withTools) ToolRegistry.jsonSchema() else null,
+                onDelta = if (onSentence != null && splitter != null) { delta ->
+                    splitter.feed(delta).forEach(onSentence)
+                } else null
             )
+            if (splitter != null && onSentence != null) {
+                splitter.flush().takeIf { it.isNotBlank() }?.let(onSentence)
+            }
             val text = trimForSpeech(reply.content.ifBlank { "I did not get an answer." })
             if (reply.calls.isNotEmpty()) ModelTurn.Calls(reply.calls, text)
             else ModelTurn.Answer(text)
@@ -123,15 +126,7 @@ object Llm {
             Log.w(TAG, "model call failed", e)
             val raw = e.message ?: "unknown"
             Prefs.setLastError(c, "Model: $raw")
-            ModelTurn.Problem(
-                when {
-                    raw.contains("429") -> "The free AI limit is full for now. Wait a minute and try again."
-                    raw.contains("401") || raw.contains("403") ->
-                        "My model key did not work. Check the key and provider in Settings."
-                    raw.contains("404") -> "The model name is not right. Check the AI settings."
-                    else -> "I could not reach my brain. $raw"
-                }
-            )
+            ModelTurn.Problem(AiErrorText.friendly(raw))
         }
     }
 
@@ -180,10 +175,15 @@ object Llm {
         system: String,
         user: String,
         maxTokens: Int,
-        tools: String?
+        tools: String?,
+        onDelta: ((String) -> Unit)? = null
     ): ModelReply {
         val server = Prefs.serverUrl(c).trim().trimEnd('/')
-        if (server.isNotBlank()) return askServer(c, server, system, user, maxTokens, tools)
+        if (server.isNotBlank()) {
+            val reply = askServer(c, server, system, user, maxTokens, tools)
+            Prefs.bumpAiCalls(c)
+            return reply
+        }
         val preferred = AiProviders.byId(Prefs.aiProvider(c))
         val order = ProviderFailover.order(preferred.id, AiProviders.all.map { it.id })
         var lastError: Exception? = null
@@ -194,8 +194,13 @@ object Llm {
             if (key.isBlank()) continue
             val model = AiProviders.modelFor(provider.id, if (providerId == preferred.id) Prefs.aiModel(c) else "")
             try {
-                val reply = askVendor(key, provider.baseUrl, model, system, user, maxTokens, tools)
+                val reply = if (onDelta != null) {
+                    askVendorStream(key, provider.baseUrl, model, system, user, maxTokens, tools, onDelta)
+                } else {
+                    askVendor(key, provider.baseUrl, model, system, user, maxTokens, tools)
+                }
                 ProviderFailover.markUp(providerId)
+                Prefs.bumpAiCalls(c)
                 return reply
             } catch (e: Exception) {
                 lastError = e
@@ -283,6 +288,96 @@ object Llm {
         val content = message.optString("content").trim()
         val calls = parseToolCalls(message.optJSONArray("tool_calls"))
         return ModelReply(content, calls)
+    }
+
+    /** Streaming request. Reads server-sent events and returns the full reply at the end. */
+    private fun askVendorStream(
+        key: String,
+        baseUrl: String,
+        model: String,
+        system: String,
+        user: String,
+        maxTokens: Int,
+        tools: String?,
+        onDelta: (String) -> Unit
+    ): ModelReply {
+        val body = JSONObject().apply {
+            put("model", model)
+            put("max_tokens", maxTokens)
+            put("temperature", 0.6)
+            put("stream", true)
+            put("messages", JSONArray()
+                .put(JSONObject().put("role", "system").put("content", system))
+                .put(JSONObject().put("role", "user").put("content", user))
+            )
+            if (tools != null) {
+                put("tools", JSONArray(tools))
+                put("tool_choice", "auto")
+            }
+        }
+        val address = baseUrl.trimEnd('/') + "/chat/completions"
+        val conn = (URL(address).openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 15000
+            readTimeout = 30000
+            doOutput = true
+            setRequestProperty("Content-Type", "application/json")
+            setRequestProperty("Authorization", "Bearer $key")
+            setRequestProperty("Accept", "text/event-stream")
+        }
+        try {
+            conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            val code = conn.responseCode
+            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+            if (code !in 200..299) {
+                val raw = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                val detail = raw.replace(Regex("\\s+"), " ").take(120)
+                throw IllegalStateException("Error $code. $detail")
+            }
+            val assembler = StreamAssembler()
+            stream?.bufferedReader()?.use { reader ->
+                var line = reader.readLine()
+                while (line != null) {
+                    val data = SseParser.dataPayload(line)
+                    if (data != null) {
+                        try {
+                            val json = JSONObject(data)
+                            val choices = json.optJSONArray("choices")
+                            val choice = if (choices != null && choices.length() > 0) choices.optJSONObject(0) else null
+                            val delta = choice?.optJSONObject("delta")
+                            if (delta != null) {
+                                val part = delta.optString("content")
+                                if (part.isNotEmpty()) {
+                                    assembler.add(StreamDelta(content = part))
+                                    onDelta(part)
+                                }
+                                val tcs = delta.optJSONArray("tool_calls")
+                                if (tcs != null) {
+                                    for (i in 0 until tcs.length()) {
+                                        val tc = tcs.optJSONObject(i) ?: continue
+                                        val idx = tc.optInt("index", i)
+                                        val fn = tc.optJSONObject("function") ?: continue
+                                        assembler.add(
+                                            StreamDelta(
+                                                toolIndex = idx,
+                                                toolName = fn.optString("name"),
+                                                toolArguments = fn.optString("arguments")
+                                            )
+                                        )
+                                    }
+                                }
+                            }
+                        } catch (_: Exception) {
+                        }
+                    }
+                    line = reader.readLine()
+                }
+            }
+            val calls = assembler.toolCalls().map { RawToolCall(it.name, it.arguments) }
+            return ModelReply(assembler.contentText(), calls)
+        } finally {
+            conn.disconnect()
+        }
     }
 
     /** Reads OpenAI-style tool calls from a model reply. */

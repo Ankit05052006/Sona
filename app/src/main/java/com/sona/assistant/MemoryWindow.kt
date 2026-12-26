@@ -37,6 +37,14 @@ object MemoryWindow {
     }
 }
 
+/** Follow-up memory is short: a reply minutes later should not reuse an old topic. */
+object FollowUpWindow {
+    const val WINDOW_MS = 10 * 60 * 1000L
+
+    fun within(lastTurnAt: Long, now: Long, windowMs: Long = WINDOW_MS): Boolean =
+        lastTurnAt > 0L && now >= lastTurnAt && now - lastTurnAt <= windowMs
+}
+
 /** Resolves follow-up phrases like "call him", "what about tomorrow?", "make it 8 instead". */
 object FollowUpResolver {
 
@@ -89,6 +97,23 @@ object FollowUpResolver {
                 // Simple case-insensitive replacement using Regex with IGNORE_CASE
                 val pattern = Regex("\\b(him|her|them)\\b", RegexOption.IGNORE_CASE)
                 return pattern.replace(raw, name)
+            }
+        }
+        val lower = raw.lowercase(Locale.US).trim()
+        val shortened = raw.trim()
+            .replaceFirst(Regex("^(?:what about|and)\\s+", RegexOption.IGNORE_CASE), "")
+            .trim().trimEnd('?', '.')
+        if (lower.startsWith("what about ") || lower.startsWith("and ")) {
+            val shortLower = shortened.lowercase(Locale.US)
+            if (shortLower == "tomorrow" || shortLower == "kal") {
+                val moved = lastTopic
+                    .replace(Regex("\\btoday\\b", RegexOption.IGNORE_CASE), "tomorrow")
+                    .replace(Regex("\\btonight\\b", RegexOption.IGNORE_CASE), "tomorrow night")
+                return if (moved != lastTopic) moved else "$lastTopic tomorrow"
+            }
+            val topicLower = lastTopic.lowercase(Locale.US)
+            if ((topicLower.contains("weather") || topicLower.contains("mausam")) && shortened.isNotBlank()) {
+                return "weather in $shortened"
             }
         }
         return "$lastTopic — follow-up: $raw"

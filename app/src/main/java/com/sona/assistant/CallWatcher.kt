@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.SystemClock
 import android.provider.ContactsContract
 import android.telecom.Call
 import android.telecom.CallScreeningService
@@ -22,6 +23,7 @@ class CallStateReceiver : BroadcastReceiver() {
         if (intent.getStringExtra(TelephonyManager.EXTRA_STATE) != TelephonyManager.EXTRA_STATE_RINGING) return
         val number = intent.getStringExtra(TelephonyManager.EXTRA_INCOMING_NUMBER).orEmpty()
         CallNotifier.show(context, number)
+        CallNotifier.announce(context, number)
     }
 }
 
@@ -69,6 +71,43 @@ object CallNotifier {
 
     fun cancel(c: Context) {
         c.getSystemService(NotificationManager::class.java)?.cancel(ID)
+    }
+
+    /** Ring broadcasts repeat; do not speak the same caller twice in this window. */
+    private const val ANNOUNCE_GAP_MS = 8000L
+    private var lastAnnounceAt = 0L
+    private var lastAnnounceNumber = ""
+
+    /** Speaks the caller name when the phone rings, unless the phone is locked or announce is off. */
+    @Synchronized
+    fun announce(c: Context, number: String) {
+        try {
+            if (!Prefs.callerAnnounce(c) || !Prefs.voiceOn(c)) return
+            if (LockPrivacy.isSecureLocked(c)) return
+            val now = SystemClock.elapsedRealtime()
+            if (number == lastAnnounceNumber && now - lastAnnounceAt < ANNOUNCE_GAP_MS) return
+            lastAnnounceNumber = number
+            lastAnnounceAt = now
+            val name = contactName(c, number)
+            val who = name.ifBlank { if (number.isBlank()) "a private number" else number }
+            Sona.init(c)
+            SpeechOut.speak("Call from $who.", "en-US") {}
+        } catch (e: Exception) {
+            Log.w("SonaCall", "caller announce failed", e)
+        }
+    }
+
+    private fun contactName(c: Context, number: String): String {
+        if (number.isBlank()) return ""
+        return try {
+            c.contentResolver.query(
+                Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(number)),
+                arrayOf(ContactsContract.PhoneLookup.DISPLAY_NAME),
+                null, null, null
+            )?.use { cur -> if (cur.moveToFirst()) cur.getString(0).orEmpty() else "" } ?: ""
+        } catch (_: Exception) {
+            ""
+        }
     }
 }
 

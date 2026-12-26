@@ -17,7 +17,22 @@ object Jokes {
         "Why did the bicycle fall over? It was two tired.",
         "What has keys but cannot open a door? A piano.",
         "Why did the student eat his homework? The teacher said it was a piece of cake.",
-        "What do you call a sleeping dinosaur? A dino-snore."
+        "What do you call a sleeping dinosaur? A dino-snore.",
+        "Why did the smartphone need glasses? It lost its contacts.",
+        "What do you call an alligator in a vest? An investigator.",
+        "Why did the clock get in trouble at school? It tocked too much.",
+        "How do you organize a space party? You planet.",
+        "Why did the tomato blush? It saw the salad dressing.",
+        "What did the zero say to the eight? Nice belt.",
+        "Why did the golfer bring two pairs of pants? In case he got a hole in one.",
+        "What do you call a fish without eyes? A fsh.",
+        "Why did the man run around his bed? He was trying to catch up on sleep.",
+        "What has one eye but cannot see? A needle.",
+        "Why did the boy throw a clock out the window? He wanted to see time fly.",
+        "What do you call a dog that does magic tricks? A labracadabrador.",
+        "Why was the computer cold? It left its Windows open.",
+        "What did the grape say when it got stepped on? Nothing, it just let out a little wine.",
+        "Why did the lamp go to school? It wanted to be brighter."
     )
 
     /** A joke in the chosen language. Falls back to English when the language is not covered. */

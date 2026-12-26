@@ -38,6 +38,14 @@ object PlanText {
         if (steps.size == 1) return describe(steps[0]) + " Say yes or cancel."
         return "I will do this: " + steps.joinToString(" ") { describe(it) } + " Say yes or cancel."
     }
+
+    /** True when the plan needs a yes question. A call alone dials directly. */
+    fun needsConfirm(steps: List<PlannedStep>): Boolean = steps.any { step ->
+        when (step) {
+            is PlannedStep.Contact -> step.kind != PendingKind.CALL
+            is PlannedStep.Tool -> ToolRegistry.find(step.call.name)?.needsConfirm == true
+        }
+    }
 }
 
 /** The action or the list of steps that waits for a yes or cancel. */

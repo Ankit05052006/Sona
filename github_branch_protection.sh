@@ -1,5 +1,6 @@
 #!/bin/sh
 # Manual GitHub setup helper for main branch protection on the Sona repo.
+#
 # This file documents the intended rule. It is not an automated setup.
 # Run it only after you set GITHUB_TOKEN and confirm you have admin access.
 #
@@ -8,7 +9,7 @@
 #
 # Intended protection:
 # - Require a pull request before merging
-# - No approval requirement right now (one-person repo)
+# - No approval requirement right now, one-person repo
 # - Dismiss stale pull request approvals when new commits are pushed
 # - Block force pushes
 # - Block branch deletion

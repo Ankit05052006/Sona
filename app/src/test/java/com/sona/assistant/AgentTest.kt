@@ -186,6 +186,19 @@ class AgentTest {
     }
 
     @Test
+    fun callAloneNeedsNoConfirmationButMessagesDo() {
+        val call = PlannedStep.Contact(PendingKind.CALL, "Ritam", "98765")
+        val msg = PlannedStep.Contact(PendingKind.WHATSAPP_CHAT, "Mum", "98765", "I'm late")
+        assertFalse(PlanText.needsConfirm(listOf(call)))
+        assertTrue(PlanText.needsConfirm(listOf(msg)))
+        assertTrue(
+            PlanText.needsConfirm(
+                listOf(call, PlannedStep.Tool(ToolCall("set_ringer", mapOf("mode" to "silent"))))
+            )
+        )
+    }
+
+    @Test
     fun pendingChoiceKeepsPlanTextAndLanguage() {
         val options = listOf(ContactOption("Mum", "111"), ContactOption("Mum", "222"))
         val before = listOf(PlannedStep.Tool(ToolCall("set_alarm", mapOf("time" to "6:00"))))

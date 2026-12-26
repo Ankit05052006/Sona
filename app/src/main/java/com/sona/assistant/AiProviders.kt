@@ -1,6 +1,6 @@
 package com.sona.assistant
 
-/** One AI chat service. Sona uses one service only. */
+/** One AI chat service. */
 data class AiProvider(
     val id: String,
     val label: String,
@@ -9,22 +9,40 @@ data class AiProvider(
     val note: String
 )
 
-/** The one AI service. Basic phone commands do not need it. */
+/** The AI services Sona can use. Basic phone commands do not need any of them. */
 object AiProviders {
+    /** A fresh install uses Gemini, because its free tier needs no payment. */
+    const val DEFAULT_PROVIDER = "gemini"
+
     val all: List<AiProvider> = listOf(
+        AiProvider(
+            id = "gemini",
+            label = "Google Gemini (free tier)",
+            baseUrl = "https://generativelanguage.googleapis.com/v1beta/openai",
+            defaultModel = "gemini-3.8-flash",
+            note = "Free key from Google AI Studio. Free-tier questions may be used to improve Google products. " +
+                "Phone commands work with no key."
+        ),
         AiProvider(
             id = "byteplus",
             label = "BytePlus ModelArk",
             baseUrl = "https://ark.ap-southeast.bytepluses.com/api/v3",
             defaultModel = BuildConfig.ARK_MODEL,
-            note = "Only for questions. Phone commands work with no key."
+            note = "Needs a paid key. Only for questions. Phone commands work with no key."
         )
     )
 
-    fun byId(id: String): AiProvider = all.firstOrNull { it.id == id } ?: all[0]
+    fun byId(id: String): AiProvider = all.firstOrNull { it.id == id } ?: all.first()
 
-    /** Always BytePlus. Old saved choices fall back to BytePlus. */
-    fun resolveProvider(saved: String?, hasKey: Boolean): String = "byteplus"
+    /**
+     * Saved choice when it is a known service. A key saved before the picker existed
+     * stays on BytePlus, where it was made. A fresh install gets the free service.
+     */
+    fun resolveProvider(saved: String?, hasKey: Boolean): String {
+        if (all.any { it.id == saved }) return saved!!
+        if (hasKey) return "byteplus"
+        return DEFAULT_PROVIDER
+    }
 
     fun modelFor(id: String, saved: String): String =
         saved.trim().ifBlank { byId(id).defaultModel }

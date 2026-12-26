@@ -55,10 +55,14 @@ object MemoryStore {
             // Keystore failed. Keep the old plaintext store so the chat memory still works.
             oldSp(c).edit().putString(OLD_KEY, json).apply()
         }
+        oldSp(c).edit().putLong("last_turn_at", System.currentTimeMillis()).apply()
     }
+
+    /** Time of the last saved turn. Follow-ups use it for the short memory window. */
+    fun lastTurnAt(c: Context): Long = oldSp(c).getLong("last_turn_at", 0L)
 
     fun clear(c: Context) {
         SecurePrefs.remove(c, KEY)
-        oldSp(c).edit().remove(OLD_KEY).apply()
+        oldSp(c).edit().remove(OLD_KEY).remove("last_turn_at").apply()
     }
 }

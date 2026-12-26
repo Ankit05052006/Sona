@@ -34,6 +34,11 @@ object SpeechOut {
     private var focusRequest: AudioFocusRequest? = null
     private var hasFocus = false
     private var routeHeld = false
+    /** Streaming speech: sentences are queued while the model is still writing. */
+    private val streamIds = mutableSetOf<String>()
+    private var streamActive = false
+    private var streamSeq = 0
+    private var streamOnFinish: ((Boolean) -> Unit)? = null
 
     private val focusListener = AudioManager.OnAudioFocusChangeListener { change ->
         if (change == AudioManager.AUDIOFOCUS_LOSS || change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
@@ -184,11 +189,122 @@ object SpeechOut {
         // Old delayed retries and old callbacks must not speak or finish after this.
         speakToken++
         activeId = null
+        synchronized(this) {
+            streamIds.clear()
+            streamActive = false
+            streamOnFinish = null
+        }
         try {
             tts?.stop()
         } catch (_: Exception) {
         }
         finish(false)
+    }
+
+    /** Starts a streaming reply. Sentences can be added with [appendStream]. */
+    fun beginStream(languageTag: String) {
+        stop()
+        locale = Locale.forLanguageTag(languageTag)
+        if (ready) applyLocale()
+        val token = ++speakToken
+        synchronized(this) {
+            streamIds.clear()
+            streamActive = true
+            streamSeq = 0
+            streamOnFinish = null
+        }
+        val c = appContext ?: return
+        if (!requestFocus(c)) {
+            synchronized(this) { streamActive = false }
+            return
+        }
+        if (!routeHeld) {
+            AudioRoute.start(c)
+            routeHeld = true
+        }
+        if (token != speakToken) return
+    }
+
+    /** Queues one sentence for speaking. False when streaming is off or the engine is not ready. */
+    fun appendStream(text: String): Boolean {
+        if (text.isBlank()) return false
+        val id: String
+        synchronized(this) {
+            if (!streamActive) return false
+            id = "sona-s-" + speakToken + "-" + (++streamSeq)
+            streamIds.add(id)
+        }
+        val engine = tts ?: run { removeStreamId(id); return false }
+        if (!ready) { removeStreamId(id); return false }
+        val c = appContext
+        val baseRate = c?.let { Prefs.speechRate(it) } ?: VoiceOptions.NORMAL
+        val whisper = c?.let { Prefs.whisperMode(it) } ?: false
+        val params = android.os.Bundle().apply {
+            putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, VoiceOptions.volume(whisper))
+        }
+        main.post {
+            if (!isStreamQueued(id)) return@post
+            try {
+                engine.setSpeechRate(VoiceOptions.effectiveRate(baseRate, whisper))
+                engine.setPitch(VoiceOptions.effectivePitch(whisper))
+            } catch (_: Exception) {
+            }
+            if (engine.speak(text, TextToSpeech.QUEUE_ADD, params, id) != TextToSpeech.SUCCESS) {
+                removeStreamId(id)
+            }
+        }
+        return true
+    }
+
+    /** Marks the end of a streaming reply and calls back when the last sentence finishes. */
+    fun endStream(onFinish: (Boolean) -> Unit) {
+        synchronized(this) {
+            streamOnFinish = onFinish
+            if (streamIds.isEmpty()) {
+                finishStreamNow(true)
+            }
+        }
+    }
+
+    /** Drops a streaming reply that was not used, for example after a model error. */
+    fun cancelStream() {
+        val had = synchronized(this) {
+            val had = streamActive || streamIds.isNotEmpty()
+            streamActive = false
+            streamIds.clear()
+            streamOnFinish = null
+            had
+        }
+        if (!had) return
+        try {
+            tts?.stop()
+        } catch (_: Exception) {
+        }
+        activeId = null
+        releaseAudio()
+    }
+
+    private fun removeStreamId(id: String) {
+        val finishNow = synchronized(this) {
+            streamIds.remove(id)
+            // If every sentence failed after the reply ended, do not leave Sona in Speaking.
+            streamIds.isEmpty() && streamOnFinish != null
+        }
+        if (finishNow) main.post { finishStreamNow(true) }
+    }
+
+    @Synchronized
+    private fun isStreamQueued(id: String): Boolean = streamIds.contains(id)
+
+    /** Called when the last queued sentence finishes. Must be called on the main thread. */
+    @Synchronized
+    private fun finishStreamNow(ok: Boolean) {
+        val cb = streamOnFinish ?: return
+        streamOnFinish = null
+        streamActive = false
+        streamIds.clear()
+        releaseAudio()
+        main.post { cb(ok) }
     }
 
     private fun attempt(text: String, triesLeft: Int, token: Int) {
@@ -197,7 +313,19 @@ object SpeechOut {
         if (engine != null && ready) {
             val id = "sona-" + token + "-" + System.currentTimeMillis()
             activeId = id
-            if (engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, id) == TextToSpeech.SUCCESS) return
+            // Voice speed, pitch, and whisper volume from Settings.
+            val c = appContext
+            val baseRate = c?.let { Prefs.speechRate(it) } ?: VoiceOptions.NORMAL
+            val whisper = c?.let { Prefs.whisperMode(it) } ?: false
+            try {
+                engine.setSpeechRate(VoiceOptions.effectiveRate(baseRate, whisper))
+                engine.setPitch(VoiceOptions.effectivePitch(whisper))
+            } catch (_: Exception) {
+            }
+            val params = android.os.Bundle().apply {
+                putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, VoiceOptions.volume(whisper))
+            }
+            if (engine.speak(text, TextToSpeech.QUEUE_FLUSH, params, id) == TextToSpeech.SUCCESS) return
             finish(false)
             return
         }
@@ -210,6 +338,14 @@ object SpeechOut {
 
     /** Ignore late callbacks from an old answer. */
     private fun done(utteranceId: String?, ok: Boolean) {
+        if (utteranceId != null && isStreamQueued(utteranceId)) {
+            val last = synchronized(this) {
+                streamIds.remove(utteranceId)
+                streamIds.isEmpty()
+            }
+            if (last) main.post { finishStreamNow(true) }
+            return
+        }
         if (utteranceId != null && utteranceId == activeId) finish(ok)
     }
 

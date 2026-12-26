@@ -25,29 +25,46 @@ object Agent {
     }
 
     /** One model call: runs valid tool calls, or returns the model's plain answer. */
-    suspend fun askWithTools(c: Context, question: String, lang: String?): String {
-        return when (val turn = Llm.turn(c, question, lang, withTools = true)) {
-            is ModelTurn.Answer -> turn.text
-            is ModelTurn.Problem -> turn.message
+    data class ModelResult(val text: String, val fromTools: Boolean = false)
+
+    suspend fun askWithTools(
+        c: Context,
+        question: String,
+        lang: String?,
+        onSentence: ((String) -> Unit)? = null
+    ): String = askWithToolsResult(c, question, lang, onSentence).text
+
+    /** Same as [askWithTools], and says whether the reply came from a tool action. */
+    suspend fun askWithToolsResult(
+        c: Context,
+        question: String,
+        lang: String?,
+        onSentence: ((String) -> Unit)? = null
+    ): ModelResult {
+        return when (val turn = Llm.turn(c, question, lang, withTools = true, onSentence = onSentence)) {
+            is ModelTurn.Answer -> ModelResult(turn.text)
+            is ModelTurn.Problem -> ModelResult(OfflineReplies.answer(question) ?: turn.message)
             is ModelTurn.Calls -> {
                 val checked = validateRaw(turn.calls)
                 val calls = checked.first
                 if (calls == null || calls.isEmpty()) {
-                    checked.second ?: "I did not get an answer."
+                    ModelResult(checked.second ?: "I did not get an answer.")
                 } else {
-                    planAndRun(c, calls, emptyList(), lang)
+                    ModelResult(planAndRun(c, calls, emptyList(), lang), fromTools = true)
                 }
             }
         }
     }
 
-    /** The user picked a contact from the choices. Confirm the full plan once, then run it. */
+    /** The user picked a contact from the choices. Calls dial at once; messages confirm once. */
     suspend fun continueAfterChoice(
         c: Context,
         choice: PendingChoice,
         chosen: ContactOption,
         lang: String?
     ): String {
+        // Learn from the user's pick: the spoken name now points to this contact.
+        if (choice.query.isNotBlank()) Prefs.addContactAlias(c, choice.query, chosen.name)
         val planned = ArrayList<PlannedStep>()
         planned.addAll(choice.before)
         planned.add(PlannedStep.Contact(choice.kind, chosen.name, chosen.number, choice.text))
@@ -130,13 +147,7 @@ object Agent {
     /** Asks one yes question for risky steps, or runs safe steps at once. */
     private suspend fun confirmOrRun(c: Context, planned: List<PlannedStep>, lang: String?): String {
         if (planned.isEmpty()) return "I could not do that."
-        val needsConfirm = planned.any { step ->
-            when (step) {
-                is PlannedStep.Contact -> true
-                is PlannedStep.Tool -> ToolRegistry.find(step.call.name)?.needsConfirm == true
-            }
-        }
-        if (!needsConfirm) return executePlanned(c, planned, lang)
+        if (!PlanText.needsConfirm(planned)) return executePlanned(c, planned, lang)
         val question = PlanText.confirmQuestion(planned)
         PendingConfirm.ask(question, PendingAction.Steps(planned, lang))
         return question

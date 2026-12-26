@@ -153,7 +153,7 @@ object Prefs {
     fun apiKey(c: Context): String = userApiKeyFor(c, aiProvider(c)).trim()
 
     /**
-     * Which AI service the key belongs to: gemini, groq, or byteplus.
+     * Which AI service the key belongs to: gemini or byteplus.
      * A key saved before this setting existed stays on BytePlus, where it was made.
      */
     fun aiProvider(c: Context): String {
@@ -317,5 +317,157 @@ object Prefs {
         } else {
             sp(c).edit().putString("custom_routines", raw).apply()
         }
+    }
+
+    /** User skills: say a phrase and open a link or app. */
+    fun customSkills(c: Context): List<CustomSkill> =
+        CustomSkills.decode(sp(c).getString("custom_skills", "") ?: "")
+
+    fun setCustomSkills(c: Context, list: List<CustomSkill>) {
+        sp(c).edit().putString("custom_skills", CustomSkills.encode(list)).apply()
+    }
+
+    /** Voice speed: 0.85 slow, 1.0 normal, 1.15 fast. */
+    fun speechRate(c: Context): Float = sp(c).getFloat("speech_rate", 1.0f)
+
+    fun setSpeechRate(c: Context, v: Float) {
+        sp(c).edit().putFloat("speech_rate", v.coerceIn(0.6f, 1.5f)).apply()
+    }
+
+    /** Quiet night voice: slower, softer, lower volume. */
+    fun whisperMode(c: Context): Boolean = sp(c).getBoolean("whisper_mode", false)
+
+    fun setWhisperMode(c: Context, v: Boolean) {
+        sp(c).edit().putBoolean("whisper_mode", v).apply()
+    }
+
+    /** Speak the caller name when the phone rings. */
+    fun callerAnnounce(c: Context): Boolean = sp(c).getBoolean("caller_announce", true)
+
+    fun setCallerAnnounce(c: Context, v: Boolean) {
+        sp(c).edit().putBoolean("caller_announce", v).apply()
+    }
+
+    /** Big-button home screen for simple use. */
+    fun simpleMode(c: Context): Boolean = sp(c).getBoolean("simple_mode", false)
+
+    fun setSimpleMode(c: Context, v: Boolean) {
+        sp(c).edit().putBoolean("simple_mode", v).apply()
+    }
+
+    /** Last song or video played, so "play it again" works. */
+    fun lastPlayedQuery(c: Context): String = sp(c).getString("last_played_query", "") ?: ""
+    fun lastPlayedApp(c: Context): String = sp(c).getString("last_played_app", "") ?: ""
+
+    fun setLastPlayed(c: Context, query: String, app: String) {
+        sp(c).edit()
+            .putString("last_played_query", query.trim().take(120))
+            .putString("last_played_app", app.trim().take(40))
+            .apply()
+    }
+
+    /** Counts AI questions sent this week, for the privacy dashboard. */
+    @Synchronized
+    fun bumpAiCalls(c: Context) {
+        val nowWeek = PrivacyCount.weekId(System.currentTimeMillis())
+        val prefs = sp(c)
+        val storedWeek = prefs.getString("ai_week_key", "") ?: ""
+        val count = PrivacyCount.bumped(storedWeek, prefs.getInt("ai_week_count", 0), nowWeek)
+        prefs.edit().putString("ai_week_key", nowWeek).putInt("ai_week_count", count).apply()
+    }
+
+    fun aiCallsThisWeek(c: Context): Int {
+        val nowWeek = PrivacyCount.weekId(System.currentTimeMillis())
+        val prefs = sp(c)
+        val storedWeek = prefs.getString("ai_week_key", "") ?: ""
+        return PrivacyCount.read(storedWeek, prefs.getInt("ai_week_count", 0), nowWeek)
+    }
+
+    /** Saved contact name corrections: spoken key to contact name. */
+    fun contactAliases(c: Context): Map<String, String> {
+        val raw = SecurePrefs.get(c, "contact_aliases")
+            ?: sp(c).getString("contact_aliases", "")
+            ?: ""
+        return Corrections.decodeAliases(raw)
+    }
+
+    fun setContactAliases(c: Context, map: Map<String, String>) {
+        val raw = Corrections.encodeAliases(map)
+        if (SecurePrefs.put(c, "contact_aliases", raw)) {
+            sp(c).edit().remove("contact_aliases").apply()
+        } else {
+            sp(c).edit().putString("contact_aliases", raw).apply()
+        }
+    }
+
+    fun addContactAlias(c: Context, spoken: String, target: String) {
+        val key = ContactMatch.spokenNorm(spoken)
+        if (key.isBlank() || target.isBlank()) return
+        if (key == ContactMatch.spokenNorm(target)) return
+        val next = contactAliases(c).toMutableMap()
+        next[key] = target.trim()
+        if (next.size > 200) return
+        setContactAliases(c, next)
+    }
+
+    /** Favourite contacts shown as big buttons in Simple mode. */
+    fun favourites(c: Context): List<String> =
+        (sp(c).getString("favourites", "") ?: "")
+            .split("\n").map { it.trim() }.filter { it.isNotEmpty() }
+
+    fun setFavourites(c: Context, list: List<String>) {
+        sp(c).edit().putString("favourites", list.joinToString("\n")).apply()
+    }
+
+    /** Prefer the phone's own offline speech model when one is installed. */
+    fun preferOfflineSpeech(c: Context): Boolean = sp(c).getBoolean("prefer_offline_speech", false)
+
+    fun setPreferOfflineSpeech(c: Context, v: Boolean) {
+        sp(c).edit().putBoolean("prefer_offline_speech", v).apply()
+    }
+
+    /** Count of reported false wakes. Two or more switch to the stricter wake word file. */
+    @Synchronized
+    fun bumpFalseWakes(c: Context): Int {
+        val count = sp(c).getInt("false_wakes", 0) + 1
+        sp(c).edit().putInt("false_wakes", count).apply()
+        return count
+    }
+
+    fun falseWakes(c: Context): Int = sp(c).getInt("false_wakes", 0)
+
+    fun wakeStrict(c: Context): Boolean = sp(c).getBoolean("wake_strict", false)
+
+    fun setWakeStrict(c: Context, v: Boolean) {
+        sp(c).edit().putBoolean("wake_strict", v).apply()
+    }
+
+    fun resetFalseWakes(c: Context) {
+        sp(c).edit().putInt("false_wakes", 0).putBoolean("wake_strict", false).apply()
+    }
+
+    /** Replaces the note list, used by backup restore. */
+    fun setNotes(c: Context, list: List<String>) {
+        val clean = list.map { it.trim() }.filter { it.isNotEmpty() }.takeLast(100)
+        if (clean.isEmpty()) {
+            SecurePrefs.remove(c, NOTES_ENC)
+            sp(c).edit().remove("notes").apply()
+            return
+        }
+        val raw = encodeNotes(clean)
+        if (SecurePrefs.put(c, NOTES_ENC, raw)) sp(c).edit().remove("notes").apply()
+        else sp(c).edit().putStringSet("notes", clean.toSet()).apply()
+    }
+
+    /** Replaces the expense list, used by backup restore. */
+    fun setExpenses(c: Context, list: List<Pair<Double, String>>) {
+        val clean = list.map { it.first to it.second.trim() }.filter { it.first > 0.0 }.takeLast(200)
+        if (clean.isEmpty()) {
+            SecurePrefs.remove(c, EXPENSES_ENC)
+            sp(c).edit().remove("expenses").apply()
+            return
+        }
+        val raw = clean.joinToString(";") { "${it.first}|${it.second}" }
+        if (!SecurePrefs.put(c, EXPENSES_ENC, raw)) sp(c).edit().putString("expenses", raw).apply()
     }
 }

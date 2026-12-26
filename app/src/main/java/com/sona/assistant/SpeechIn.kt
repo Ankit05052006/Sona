@@ -24,6 +24,8 @@ class SpeechIn(
     private var session = 0
     /** True while this listener asked for the Bluetooth headset route. */
     private var routeHeld = false
+    /** True after a network error already tried the phone's own offline speech model. */
+    private var triedOnDevice = false
 
     fun start() {
         if (running) return
@@ -35,9 +37,29 @@ class SpeechIn(
             onError("This phone has no speech service. Type your words below.")
             return
         }
+        triedOnDevice = false
+        startEngine(onDevice = false)
+    }
+
+    private fun onDeviceAvailable(): Boolean =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            try {
+                SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
+            } catch (_: Exception) {
+                false
+            }
+        } else false
+
+    private fun startEngine(onDevice: Boolean) {
         destroyEngine()
         val mySession = ++session
-        val engine = SpeechRecognizer.createSpeechRecognizer(context)
+        val useOnDevice = onDevice && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+        val engine = try {
+            if (useOnDevice) SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
+            else SpeechRecognizer.createSpeechRecognizer(context)
+        } catch (e: Exception) {
+            if (useOnDevice) SpeechRecognizer.createSpeechRecognizer(context) else throw e
+        }
         recognizer = engine
         engine.setRecognitionListener(object : RecognitionListener {
             override fun onReadyForSpeech(params: Bundle?) {}
@@ -49,6 +71,13 @@ class SpeechIn(
 
             override fun onError(error: Int) {
                 if (mySession != session) return
+                if (OfflineSpeech.shouldRetryOnDevice(error, triedOnDevice, Build.VERSION.SDK_INT, onDeviceAvailable())) {
+                    triedOnDevice = true
+                    releaseRoute()
+                    destroyEngine()
+                    startEngine(onDevice = true)
+                    return
+                }
                 running = false
                 releaseRoute()
                 destroyEngine()
@@ -83,6 +112,9 @@ class SpeechIn(
             }
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+            if (useOnDevice || Prefs.preferOfflineSpeech(context)) {
+                putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+            }
         }
         running = true
         // Use the Bluetooth headset microphone when one is connected.
@@ -130,7 +162,8 @@ class SpeechIn(
     private fun errorText(error: Int): String = when (error) {
         SpeechRecognizer.ERROR_NO_MATCH -> "I did not catch that."
         SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "I did not hear anything."
-        SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "The speech service needs the internet right now."
+        SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT ->
+            "The speech service needs the internet. Connect, or turn on offline speech in Settings."
         SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "I need the microphone permission."
         SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "The microphone is busy. Try again."
         SpeechRecognizer.ERROR_AUDIO -> "The microphone had a problem."

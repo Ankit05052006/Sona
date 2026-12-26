@@ -1,2 +1,4 @@
-▁HE Y ▁SO N A
-▁SO N A
+▁HE Y ▁SO N A :2.0 #0.15
+▁SO N A :2.0 #0.15
+▁O K ▁SO N A :2.0 #0.15
+▁OKAY ▁SO N A :2.0 #0.15
