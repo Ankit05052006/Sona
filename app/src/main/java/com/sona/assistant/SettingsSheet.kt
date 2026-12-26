@@ -45,6 +45,10 @@ fun SettingsDialog(onClose: () -> Unit, onLargeTextChange: ((Boolean) -> Unit)? 
     val ctx = LocalContext.current
     var name by remember { mutableStateOf(Prefs.userName(ctx)) }
     var voice by remember { mutableStateOf(Prefs.voiceOn(ctx)) }
+    var whisper by remember { mutableStateOf(Prefs.whisperMode(ctx)) }
+    var callerAnnounce by remember { mutableStateOf(Prefs.callerAnnounce(ctx)) }
+    var simpleMode by remember { mutableStateOf(Prefs.simpleMode(ctx)) }
+    var speechRate by remember { mutableStateOf(Prefs.speechRate(ctx)) }
     var key by remember { mutableStateOf(Prefs.userApiKey(ctx)) }
     var rejectUnknown by remember { mutableStateOf(Prefs.rejectUnknown(ctx)) }
     var wake by remember { mutableStateOf(Prefs.wakeEnabled(ctx)) }
@@ -55,10 +59,16 @@ fun SettingsDialog(onClose: () -> Unit, onLargeTextChange: ((Boolean) -> Unit)? 
     var language by remember { mutableStateOf(Prefs.language(ctx)) }
     var langOpen by remember { mutableStateOf(false) }
     var provider by remember { mutableStateOf(Prefs.aiProvider(ctx)) }
+    var providerOpen by remember { mutableStateOf(false) }
     var model by remember { mutableStateOf(Prefs.aiModel(ctx)) }
     var server by remember { mutableStateOf(Prefs.serverUrl(ctx)) }
     var refresh by remember { mutableStateOf(0) }
     var search by remember { mutableStateOf("") }
+    var offlineSpeech by remember { mutableStateOf(Prefs.preferOfflineSpeech(ctx)) }
+    var backupMsg by remember { mutableStateOf("") }
+    var backupPassword by remember { mutableStateOf("") }
+    // After a restore, closing must not save old screen values over the restored settings.
+    var restoredOK by remember { mutableStateOf(false) }
 
     fun matches(vararg words: String): Boolean =
         search.isBlank() || words.any { it.contains(search, true) }
@@ -81,10 +91,46 @@ fun SettingsDialog(onClose: () -> Unit, onLargeTextChange: ((Boolean) -> Unit)? 
     val assistantLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { refresh++ }
+    val exportBackupLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/plain")
+    ) { uri ->
+        if (uri != null) {
+            backupMsg = try {
+                ctx.contentResolver.openOutputStream(uri)?.use {
+                    it.write(Backup.export(ctx, backupPassword).toByteArray(Charsets.UTF_8))
+                }
+                if (backupPassword.isBlank())
+                    "Backup saved as plain text. Keep the file private or set a password next time."
+                else "Backup saved with a password. Keep the password safe; it cannot be recovered."
+            } catch (e: Exception) {
+                "Could not save the backup."
+            }
+        }
+    }
+    val importBackupLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            backupMsg = try {
+                val text = ctx.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }.orEmpty()
+                val reply = Backup.restore(ctx, text, backupPassword)
+                if (reply.startsWith("Backup restored.")) restoredOK = true
+                refresh++
+                reply
+            } catch (e: Exception) {
+                "Could not read the backup file."
+            }
+        }
+    }
 
     fun save() {
         Prefs.setUserName(ctx, name.trim())
         Prefs.setVoiceOn(ctx, voice)
+        Prefs.setWhisperMode(ctx, whisper)
+        Prefs.setCallerAnnounce(ctx, callerAnnounce)
+        Prefs.setSimpleMode(ctx, simpleMode)
+        Prefs.setSpeechRate(ctx, speechRate)
+        Prefs.setPreferOfflineSpeech(ctx, offlineSpeech)
         Prefs.setAiProvider(ctx, provider)
         Prefs.setApiKey(ctx, key.trim())
         Prefs.setRejectUnknown(ctx, rejectUnknown)
@@ -99,7 +145,12 @@ fun SettingsDialog(onClose: () -> Unit, onLargeTextChange: ((Boolean) -> Unit)? 
         else WakeService.stop(ctx)
     }
 
-    Dialog(onDismissRequest = { save(); onClose() }) {
+    fun finish() {
+        if (!restoredOK) save()
+        onClose()
+    }
+
+    Dialog(onDismissRequest = { finish() }) {
         Surface(shape = RoundedCornerShape(20.dp), color = InkSoft) {
             Column(
                 Modifier
@@ -155,7 +206,35 @@ fun SettingsDialog(onClose: () -> Unit, onLargeTextChange: ((Boolean) -> Unit)? 
                 )
                 Spacer(Modifier.height(10.dp))
 
-                Text("AI service: BytePlus ModelArk", color = Mist, fontSize = 13.sp)
+                Box {
+                    OutlinedButton(
+                        onClick = { providerOpen = true },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Text(
+                            "AI service: " + AiProviders.byId(provider).label,
+                            color = Mist,
+                            fontSize = 13.sp
+                        )
+                    }
+                    DropdownMenu(expanded = providerOpen, onDismissRequest = { providerOpen = false }) {
+                        AiProviders.all.forEach { item ->
+                            DropdownMenuItem(
+                                text = { Text(item.label, fontSize = 13.sp) },
+                                onClick = {
+                                    if (item.id != provider) {
+                                        provider = item.id
+                                        // Each service keeps its own key. Show the key saved for this one.
+                                        key = Prefs.userApiKeyFor(ctx, item.id)
+                                        model = ""
+                                    }
+                                    providerOpen = false
+                                }
+                            )
+                        }
+                    }
+                }
                 Text(AiProviders.byId(provider).note, color = Color(0xFF8FB3B8), fontSize = 11.sp)
                 Spacer(Modifier.height(10.dp))
 
@@ -195,6 +274,48 @@ fun SettingsDialog(onClose: () -> Unit, onLargeTextChange: ((Boolean) -> Unit)? 
                     Text("Speak answers", color = Mist, fontSize = 14.sp)
                     Spacer(Modifier.weight(1f))
                     Switch(checked = voice, onCheckedChange = { voice = it })
+                }
+
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Whisper mode", color = Mist, fontSize = 14.sp)
+                        Text("Quiet, slower voice and lower volume for night use.", color = Color(0xFF8FB3B8), fontSize = 11.sp)
+                    }
+                    Switch(checked = whisper, onCheckedChange = { whisper = it })
+                }
+
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Voice speed", color = Mist, fontSize = 14.sp)
+                        Text(VoiceOptions.label(speechRate), color = Color(0xFF8FB3B8), fontSize = 11.sp)
+                    }
+                    TextButton(onClick = { speechRate = VoiceOptions.nextRate(speechRate) }) {
+                        Text("Change", fontSize = 12.sp)
+                    }
+                }
+
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Prefer offline speech", color = Mist, fontSize = 14.sp)
+                        Text("Uses the phone's own speech model when it is installed. Works without internet. If it is not installed, Sona falls back on a network error on Android 13 and newer.", color = Color(0xFF8FB3B8), fontSize = 11.sp)
+                    }
+                    Switch(checked = offlineSpeech, onCheckedChange = { offlineSpeech = it })
+                }
+
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Announce caller", color = Mist, fontSize = 14.sp)
+                        Text("Speaks the caller name when the phone rings.", color = Color(0xFF8FB3B8), fontSize = 11.sp)
+                    }
+                    Switch(checked = callerAnnounce, onCheckedChange = { callerAnnounce = it })
+                }
+
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Simple mode", color = Mist, fontSize = 14.sp)
+                        Text("Big buttons for Call, Weather, Time and Help on the home screen.", color = Color(0xFF8FB3B8), fontSize = 11.sp)
+                    }
+                    Switch(checked = simpleMode, onCheckedChange = { simpleMode = it })
                 }
 
 
@@ -350,10 +471,72 @@ fun SettingsDialog(onClose: () -> Unit, onLargeTextChange: ((Boolean) -> Unit)? 
                     }
                 }
 
+                val falseWakes = Prefs.falseWakes(ctx)
+                if (falseWakes > 0) {
+                    Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Wrong wakes reported: $falseWakes", color = Mist, fontSize = 13.sp)
+                            Text(
+                                if (Prefs.wakeStrict(ctx)) "Stricter wake matching is on. Say 'wrong wake' to Sona if it happens again."
+                                else "Say 'wrong wake' to Sona. After two reports the wake matching becomes stricter.",
+                                color = Color(0xFF8FB3B8), fontSize = 11.sp
+                            )
+                        }
+                        TextButton(onClick = {
+                            Prefs.resetFalseWakes(ctx)
+                            WakeService.reload(ctx)
+                            refresh++
+                        }) {
+                            Text("Reset", fontSize = 12.sp)
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(14.dp))
+                Text("Backup", color = Cyan, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                Text(
+                    "Saves notes, expenses, reminders, names and settings to a file. The API key is never saved. Add a password to lock the file. A plain file is not locked, so keep it private.",
+                    color = Color(0xFF8FB3B8), fontSize = 11.sp
+                )
+                Spacer(Modifier.height(6.dp))
+                OutlinedTextField(
+                    value = backupPassword,
+                    onValueChange = { backupPassword = it },
+                    label = { Text("Backup password (optional)") },
+                    placeholder = { Text("Empty = plain file") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(6.dp))
+                Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = {
+                            save()
+                            try { exportBackupLauncher.launch("sona-backup.txt") } catch (_: Exception) { backupMsg = "Could not open the file picker." }
+                        },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Text("Save backup", fontSize = 12.sp)
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            try { importBackupLauncher.launch(arrayOf("text/plain", "*/*")) } catch (_: Exception) { backupMsg = "Could not open the file picker." }
+                        },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Text("Restore backup", fontSize = 12.sp)
+                    }
+                }
+                if (backupMsg.isNotBlank()) {
+                    Text(backupMsg, color = Color(0xFF8FB3B8), fontSize = 11.sp)
+                }
+
                 Spacer(Modifier.height(14.dp))
                 OutlinedButton(
                     onClick = {
-                        save()
+                        if (!restoredOK) save()
                         ctx.startActivity(Intent(ctx, PermissionDashboard::class.java))
                         onClose()
                     },
@@ -366,7 +549,7 @@ fun SettingsDialog(onClose: () -> Unit, onLargeTextChange: ((Boolean) -> Unit)? 
                 Spacer(Modifier.height(8.dp))
                 OutlinedButton(
                     onClick = {
-                        save()
+                        if (!restoredOK) save()
                         ctx.startActivity(Intent(ctx, RemindersActivity::class.java))
                         onClose()
                     },
@@ -379,7 +562,7 @@ fun SettingsDialog(onClose: () -> Unit, onLargeTextChange: ((Boolean) -> Unit)? 
                 Spacer(Modifier.height(8.dp))
                 OutlinedButton(
                     onClick = {
-                        save()
+                        if (!restoredOK) save()
                         ctx.startActivity(Intent(ctx, SelfTestActivity::class.java))
                         onClose()
                     },
@@ -472,7 +655,7 @@ fun SettingsDialog(onClose: () -> Unit, onLargeTextChange: ((Boolean) -> Unit)? 
 
                 Spacer(Modifier.height(16.dp))
                 Button(
-                    onClick = { save(); onClose() },
+                    onClick = { finish() },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp)
                 ) {

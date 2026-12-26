@@ -175,16 +175,18 @@ object Reminders {
         val am = c.getSystemService(AlarmManager::class.java) ?: return
         try {
             val pi = pendingIntent(c, r)
+            // A reminder that became overdue (for example after a reboot) still fires soon.
+            val at = ReminderRules.alarmTime(r.atMillis, System.currentTimeMillis())
             val exactAllowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || am.canScheduleExactAlarms()
             if (exactAllowed) {
                 try {
-                    am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, r.atMillis, pi)
+                    am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
                     return
                 } catch (e: SecurityException) {
                     Log.w(TAG, "exact alarm refused, using inexact", e)
                 }
             }
-            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, r.atMillis, pi)
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
         } catch (e: Exception) {
             Log.w(TAG, "could not set reminder alarm", e)
         }

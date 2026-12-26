@@ -46,6 +46,7 @@ object CommandRouter {
                 is CallDecision.Dial -> {
                     // The contact is chosen now. Confirm once, then call or open the chat.
                     val chosen = decision.option
+                    PendingCall.clear()
                     return@withContext Agent.continueAfterChoice(
                         c, waiting, chosen, waiting.lang ?: answerLang
                     )
@@ -112,6 +113,64 @@ object CommandRouter {
         }
         suspend fun localCommands(): String? {
             // Reminder, note, expense, fact, and conversion are local; no network. Ordered so local tools never cost an AI call.
+            if (WakeTuning.isWrongWake(raw)) {
+                val count = Prefs.bumpFalseWakes(c)
+                val becameStrict = !Prefs.wakeStrict(c) && WakeTuning.nextStrict(count, false)
+                if (becameStrict) {
+                    Prefs.setWakeStrict(c, true)
+                    WakeService.reload(c)
+                    return "Sorry about that. I made the wake word stricter."
+                }
+                return "Sorry about that. I will remember that."
+            }
+            Regex("^(?:add|save)\\s+(.+?)\\s+(?:to|in)\\s+(?:my\\s+)?favou?rites$", RegexOption.IGNORE_CASE)
+                .matchEntire(raw.trim())?.let { m ->
+                    val name = m.groupValues[1].trim()
+                    val next = Favourites.add(Prefs.favourites(c), name)
+                    if (next.size == Prefs.favourites(c).size) {
+                        return if (next.any { ContactMatch.spokenNorm(it) == ContactMatch.spokenNorm(name) })
+                            "$name is already in your favourites." else "Tell me a contact name to add to favourites."
+                    }
+                    Prefs.setFavourites(c, next)
+                    return "Added $name to favourites."
+                }
+            Regex("^(?:remove|delete)\\s+(.+?)\\s+from\\s+(?:my\\s+)?favou?rites$", RegexOption.IGNORE_CASE)
+                .matchEntire(raw.trim())?.let { m ->
+                    val name = m.groupValues[1].trim()
+                    val old = Prefs.favourites(c)
+                    val next = Favourites.remove(old, name)
+                    if (next.size == old.size) return "I did not find $name in your favourites."
+                    Prefs.setFavourites(c, next)
+                    return "Removed $name from favourites."
+                }
+            if (Regex("^(?:show|list|what are)\\s+(?:my\\s+)?favou?rites$", RegexOption.IGNORE_CASE)
+                    .matches(raw.trim())
+            ) {
+                val favs = Prefs.favourites(c)
+                return if (favs.isEmpty()) "You have no favourites yet. Say: add Ritam to favourites."
+                else "Your favourites: " + favs.joinToString(", ") + "."
+            }
+            if (PlayAgainRules.isRepeat(raw)) return Actions.playAgain(c)
+            CustomSkills.find(Prefs.customSkills(c), raw)?.let { skill ->
+                return if (CustomSkills.isUrl(skill.target)) Actions.openUrl(c, skill.target)
+                else Actions.openApp(c, skill.target)
+            }
+            CustomSkills.parse(raw)?.let { skill ->
+                Prefs.setCustomSkills(c, CustomSkills.add(Prefs.customSkills(c), skill))
+                return "Saved skill. Say ${skill.phrase} to run it."
+            }
+            CustomSkills.parseDelete(raw)?.let { phrase ->
+                val old = Prefs.customSkills(c)
+                val next = CustomSkills.remove(old, phrase)
+                if (next.size == old.size) return "I did not find a skill called $phrase."
+                Prefs.setCustomSkills(c, next)
+                return "Deleted skill $phrase."
+            }
+            if (CustomSkills.isList(raw)) {
+                val names = Prefs.customSkills(c).map { it.phrase }
+                return if (names.isEmpty()) "You have no skills yet."
+                else "Your skills: " + names.joinToString(", ") + "."
+            }
             ReminderCommands.parse(raw)?.let { cmd ->
                 return when (cmd) {
                     is ReminderCommand.ListAll -> listReminders(c)
@@ -158,6 +217,10 @@ object CommandRouter {
                 val relation = PersonalFacts.relationIn(raw) ?: return "Who should I call?"
                 val name = Prefs.fact(c, relation) ?: return "I do not know who your $relation is yet. Say: remember that my $relation is <name>."
                 return Actions.call(c, name, replyLang)
+            }
+            Corrections.parseRemember(raw)?.let { (alias, target) ->
+                Prefs.addContactAlias(c, alias, target)
+                return "I will remember that $alias means $target."
             }
             Converter.convert(raw)?.let { result ->
                 return "${result.text}."
@@ -562,4 +625,15 @@ object CommandRouter {
         seconds % 60 == 0 -> "${seconds / 60} minutes"
         else -> "$seconds seconds"
     }
+}
+
+/** "play it again" and "repeat that" repeat the last media request. Pure Kotlin, unit-tested. */
+object PlayAgainRules {
+    private val REPEAT = Regex(
+        "^(?:play|put)\\s+(?:it|that|the same)(?:\\s+again)?$|^repeat(?:\\s+(?:that|it|it again))?$",
+        RegexOption.IGNORE_CASE
+    )
+
+    fun isRepeat(raw: String): Boolean =
+        REPEAT.matches(raw.trim().trimEnd('.', '!', '?'))
 }

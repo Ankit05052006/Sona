@@ -36,31 +36,44 @@ class LanguagesTest {
 class AiProvidersTest {
 
     @Test
-    fun hasOneProviderWithHttps() {
-        assertEquals(1, AiProviders.all.size)
-        assertEquals(1, AiProviders.all.map { it.id }.toSet().size)
+    fun hasGeminiAndBytePlusWithHttps() {
+        assertEquals(2, AiProviders.all.size)
+        assertEquals(2, AiProviders.all.map { it.id }.toSet().size)
         for (p in AiProviders.all) {
             assertTrue(p.baseUrl.startsWith("https://"))
             assertTrue(p.defaultModel.isNotBlank())
         }
+        assertEquals(
+            "https://generativelanguage.googleapis.com/v1beta/openai",
+            AiProviders.byId("gemini").baseUrl
+        )
+        assertEquals("gemini-3.8-flash", AiProviders.byId("gemini").defaultModel)
     }
 
     @Test
     fun modelFallsBackToProviderDefault() {
         assertEquals(BuildConfig.ARK_MODEL, AiProviders.modelFor("byteplus", ""))
         assertEquals("my-model", AiProviders.modelFor("byteplus", "my-model"))
-        assertEquals("byteplus", AiProviders.byId("missing").id)
-        assertEquals("byteplus", AiProviders.byId("gemini").id)
-        assertEquals("byteplus", AiProviders.byId("groq").id)
+        assertEquals("gemini-3.8-flash", AiProviders.modelFor("gemini", ""))
+        assertEquals("gemini-4-hydrogen", AiProviders.modelFor("gemini", "gemini-4-hydrogen"))
+        assertEquals("gemini", AiProviders.byId("missing").id)
+        assertEquals("gemini", AiProviders.byId("groq").id)
+        assertEquals("byteplus", AiProviders.byId("byteplus").id)
     }
 
     @Test
-    fun oldKeyWithoutSavedProviderStaysOnBytePlus() {
+    fun freshInstallGetsFreeGeminiAndOldKeyStaysOnBytePlus() {
+        // Fresh install, no key: the free service is the default.
+        assertEquals("gemini", AiProviders.resolveProvider(null, false))
+        assertEquals("gemini", AiProviders.resolveProvider("", false))
+        // A key saved before the picker existed stays on BytePlus.
         assertEquals("byteplus", AiProviders.resolveProvider(null, true))
         assertEquals("byteplus", AiProviders.resolveProvider("", true))
-        assertEquals("byteplus", AiProviders.resolveProvider(null, false))
+        // A saved choice is kept.
+        assertEquals("gemini", AiProviders.resolveProvider("gemini", true))
+        assertEquals("byteplus", AiProviders.resolveProvider("byteplus", false))
+        // An old removed id falls back without crashing.
         assertEquals("byteplus", AiProviders.resolveProvider("groq", true))
-        assertEquals("byteplus", AiProviders.resolveProvider("gemini", true))
     }
 
     @Test

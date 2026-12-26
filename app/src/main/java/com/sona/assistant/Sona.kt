@@ -93,45 +93,94 @@ object Sona {
         _heard.value = ""
         push(Line(false, text))
         // Expand follow-ups ("call him") from EARLIER turns, before this text is saved.
-        val priorTurns = MemoryStore.turns(c)
+        // Follow-up memory is short: only recent turns count.
+        val priorTurns = if (FollowUpWindow.within(MemoryStore.lastTurnAt(c), System.currentTimeMillis()))
+            MemoryStore.turns(c) else emptyList()
         val expanded = if (FollowUpResolver.isFollowUp(text)) {
             FollowUpResolver.expandFollowUp(text, priorTurns)
         } else text
         MemoryStore.append(c, MemoryTurn(false, text))
+        // Common mixed Hindi-English commands become plain English commands.
+        val mixed = MixedLanguage.normalize(text)
+        val routed = if (mixed != null) mixed else expanded
         val lang = AnswerLanguage.forQuestion(c, text)
         scope.launch {
             _state.value = SonaState.THINKING
+            var earlySpoken = false
             val reply = try {
                 // Local device commands run first, with no key.
                 // Several steps in one sentence run only when every step is a local tool.
                 var handled: String? = null
-                val steps = MultiStep.split(text)
+                val steps = MultiStep.split(routed)
                 if (steps.size > 1) handled = Agent.runLocalSteps(c, steps, lang)
                 // A pronoun call like "call him" must use the earlier name first.
-                val pronounCall = expanded != text &&
+                val pronounCall = expanded != text && mixed == null &&
                     Regex("\\b(him|her|them)\\b", RegexOption.IGNORE_CASE).containsMatchIn(text)
                 if (handled == null) {
                     handled = if (pronounCall) {
                         CommandRouter.handle(c, expanded, lang) ?: CommandRouter.handle(c, text, lang)
                     } else {
-                        CommandRouter.handle(c, text, lang) ?: CommandRouter.handle(c, expanded, lang)
+                        CommandRouter.handle(c, routed, lang) ?: CommandRouter.handle(c, expanded, lang)
                     }
                 }
                 if (handled == null) {
-                    Log.i(TAG, "question type: " + IntentClassifier.classify(text).name)
-                    val guess = Llm.pickCommand(c, text)
+                    Log.i(TAG, "question type: " + IntentClassifier.classify(routed).name)
+                    val guess = Llm.pickCommand(c, routed)
                     if (guess != null) handled = CommandRouter.handle(c, guess, lang)
                 }
                 // Model tool calling: one model call, then validated local actions.
-                handled ?: Agent.askWithTools(c, text, lang)
+                // Plain answers start speaking at the first sentence.
+                handled ?: run {
+                    val early = askModelEarly(c, routed, lang)
+                    earlySpoken = early.second
+                    early.first
+                }
             } catch (e: Exception) {
                 Log.w(TAG, "pipeline failed", e)
                 "Something went wrong."
             }
             push(Line(true, reply))
             MemoryStore.append(c, MemoryTurn(true, reply))
-            speakReply(c, reply, lang)
+            if (!earlySpoken) speakReply(c, reply, lang)
         }
+    }
+
+    /** Model call that speaks the first sentence as soon as it arrives. */
+    private suspend fun askModelEarly(c: Context, question: String, lang: String): Pair<String, Boolean> {
+        val canSpeak = Prefs.voiceOn(c) && !LockPrivacy.isSecureLocked(c)
+        val streamed = java.util.concurrent.atomic.AtomicBoolean(false)
+        if (canSpeak) SpeechOut.beginStream(lang)
+        val result = try {
+            Agent.askWithToolsResult(c, question, lang) { sentence ->
+                if (!canSpeak) return@askWithToolsResult
+                if (SpeechOut.appendStream(sentence)) {
+                    if (streamed.compareAndSet(false, true)) {
+                        scope.launch {
+                            _state.value = SonaState.SPEAKING
+                            WakeService.instance?.startBargeIn()
+                        }
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            // Drop any partial speech and let the caller speak the error reply.
+            if (canSpeak) SpeechOut.cancelStream()
+            throw e
+        }
+        val didStream = streamed.get()
+        if (didStream && result.fromTools) {
+            // The model wrote a short preface before a tool call. Stop it and speak the action reply.
+            SpeechOut.cancelStream()
+            return result.text to false
+        }
+        if (didStream) {
+            SpeechOut.endStream {
+                if (_state.value == SonaState.SPEAKING) idleAndWake()
+            }
+        } else if (canSpeak) {
+            SpeechOut.cancelStream()
+        }
+        return result.text to didStream
     }
 
     private fun speakReply(c: Context, reply: String, language: String) {

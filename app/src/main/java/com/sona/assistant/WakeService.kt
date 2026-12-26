@@ -71,7 +71,7 @@ class WakeService : Service() {
         )
         val notification = NotificationCompat.Builder(this, CHANNEL)
             .setContentTitle("Sona is ready for \"Hey Sona\"")
-            .setContentText("Say \"Hey Sona\" to wake me. Tap to open Sona.")
+            .setContentText("Say \"Hey Sona\", \"Sona\", or \"OK Sona\" to wake me. Tap to open Sona.")
             .setSmallIcon(R.drawable.ic_mic)
             .setContentIntent(open)
             .setOngoing(true)
@@ -163,6 +163,9 @@ class WakeService : Service() {
             if (rec.state != AudioRecord.STATE_INITIALIZED) throw IllegalStateException("microphone not ready")
             rec.startRecording()
             val pcm = ShortArray(1600) // 100 ms at 16 kHz
+            val samples = FloatArray(pcm.size)
+            // Noise-aware gain for quiet voices. Barge mode keeps gain 1 so echo is not raised.
+            var gainState = WakeKws.GainState()
             var lastCpuLock = SystemClock.elapsedRealtime()
             while (listening && (barge || !paused)) {
                 val n = rec.read(pcm, 0, pcm.size)
@@ -175,8 +178,12 @@ class WakeService : Service() {
                     holdCpuAwake()
                     lastCpuLock = SystemClock.elapsedRealtime()
                 }
-                val samples = FloatArray(n) { pcm[it] / 32768.0f }
-                stream.acceptWaveform(samples, WakeKws.SAMPLE_RATE)
+                val gain = if (barge) 1f else {
+                    gainState = WakeKws.nextGain(gainState, WakeKws.rms(pcm, n))
+                    gainState.gain
+                }
+                WakeKws.amplify(pcm, n, gain, samples)
+                stream.acceptWaveform(if (n == samples.size) samples else samples.copyOf(n), WakeKws.SAMPLE_RATE)
                 while (engine.isReady(stream)) {
                     engine.decode(stream)
                     val result = engine.getResult(stream)
@@ -357,7 +364,7 @@ class WakeService : Service() {
         if (Sona.state.value != SonaState.IDLE) return
         paused = false
         handler.removeCallbacksAndMessages(null)
-        handler.postDelayed({ listen() }, 500)
+        handler.postDelayed({ listen() }, 150)
     }
 
     private fun retry(delayMs: Long) {
@@ -475,11 +482,22 @@ class WakeService : Service() {
         }
 
         fun stop(c: Context) {
+            running = false
             try {
                 val intent = Intent(c, WakeService::class.java)
                 c.stopService(intent)
             } catch (_: Exception) {
             }
+        }
+
+        /** Reloads the wake word service after a setting change such as stricter wake words. */
+        fun reload(c: Context) {
+            stop(c)
+            if (!Prefs.wakeEnabled(c)) return
+            // Let the old service finish onDestroy before the new one starts.
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                if (Prefs.wakeEnabled(c)) start(c)
+            }, 400L)
         }
     }
 }

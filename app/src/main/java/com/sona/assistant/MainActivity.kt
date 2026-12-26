@@ -322,7 +322,11 @@ private fun SonaScreen(
     val heard by Sona.heard.collectAsState()
     val refused by Sona.licenceRefused.collectAsState()
     val confirmQuestion by PendingConfirm.question.collectAsState()
+    val contactChoice by PendingCall.choiceFlow.collectAsState()
     val context = LocalContext.current
+    var simple by remember { mutableStateOf(Prefs.simpleMode(context)) }
+    // Read favourites on each recomposition, so a new favourite appears after the reply.
+    val favourites = Prefs.favourites(context)
     // While the phone is locked with a secure lock, show no chat, settings or private data.
     if (locked) {
         LockedScreen()
@@ -418,6 +422,39 @@ private fun SonaScreen(
             }
         }
 
+        contactChoice?.let { choice ->
+            Spacer(Modifier.height(10.dp))
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = InkSoft,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(Modifier.padding(12.dp)) {
+                    Text("Choose a contact", color = Mist, fontSize = 13.sp)
+                    Spacer(Modifier.height(4.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        ChoiceCard.items(choice.options).forEach { item ->
+                            TextButton(onClick = { Sona.submit(item.command) }) {
+                                Text(item.label, color = Cyan, fontSize = 14.sp)
+                            }
+                        }
+                        TextButton(onClick = { Sona.submit("cancel") }) {
+                            Text("Cancel", color = Mist, fontSize = 13.sp)
+                        }
+                    }
+                }
+            }
+        }
+
+        if (simple) {
+            Spacer(Modifier.height(8.dp))
+            SimpleButtons(
+                favourites = favourites,
+                onCommand = { Sona.submit(it) },
+                onOpen = { Actions.openApp(context, it) }
+            )
+        }
+
         Spacer(Modifier.height(10.dp))
 
         LazyColumn(
@@ -482,7 +519,7 @@ private fun SonaScreen(
 
         Button(
             onClick = onTalk,
-            modifier = Modifier.fillMaxWidth().height(52.dp),
+            modifier = Modifier.fillMaxWidth().height(if (simple) 70.dp else 52.dp),
             shape = RoundedCornerShape(16.dp)
         ) {
             Text(
@@ -491,16 +528,57 @@ private fun SonaScreen(
                     SonaState.SPEAKING -> "Stop and talk"
                     else -> "Talk to Sona"
                 },
-                fontSize = 15.sp
+                fontSize = if (simple) 19.sp else 15.sp
             )
         }
         Spacer(Modifier.height(10.dp))
     }
 
     if (settings) SettingsDialog(
-        onClose = { settings = false },
+        onClose = {
+            settings = false
+            simple = Prefs.simpleMode(context)
+        },
         onLargeTextChange = onLargeTextChange
     )
+    }
+}
+
+/** Big buttons for Simple mode: favourites, Call, Weather, Time and Help. */
+@Composable
+private fun SimpleButtons(
+    favourites: List<String>,
+    onCommand: (String) -> Unit,
+    onOpen: (String) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        favourites.forEach { name ->
+            Button(
+                onClick = { onCommand("call $name") },
+                modifier = Modifier.fillMaxWidth().height(58.dp),
+                shape = RoundedCornerShape(16.dp)
+            ) { Text("Call $name", fontSize = 18.sp) }
+        }
+        Button(
+            onClick = { onOpen("Phone") },
+            modifier = Modifier.fillMaxWidth().height(62.dp),
+            shape = RoundedCornerShape(16.dp)
+        ) { Text("Call", fontSize = 20.sp) }
+        Button(
+            onClick = { onCommand("weather") },
+            modifier = Modifier.fillMaxWidth().height(62.dp),
+            shape = RoundedCornerShape(16.dp)
+        ) { Text("Weather", fontSize = 20.sp) }
+        Button(
+            onClick = { onCommand("what time is it") },
+            modifier = Modifier.fillMaxWidth().height(62.dp),
+            shape = RoundedCornerShape(16.dp)
+        ) { Text("Time", fontSize = 20.sp) }
+        Button(
+            onClick = { onCommand("what can you do") },
+            modifier = Modifier.fillMaxWidth().height(62.dp),
+            shape = RoundedCornerShape(16.dp)
+        ) { Text("Help", fontSize = 20.sp) }
     }
 }
 

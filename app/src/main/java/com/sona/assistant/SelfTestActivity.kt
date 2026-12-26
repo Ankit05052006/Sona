@@ -101,6 +101,9 @@ private fun SelfTestScreen(onClose: () -> Unit) {
     val screeningRole = remember(refresh) { Permissions.screeningRoleHeld(ctx) }
     val assistantRole = remember(refresh) { Permissions.assistantRoleHeld(ctx) }
     val keySet = remember(refresh) { Prefs.apiKey(ctx).isNotBlank() }
+    val providerId = remember(refresh) { Prefs.aiProvider(ctx) }
+    val providerLabel = remember(refresh) { AiProviders.byId(providerId).label }
+    val modelName = remember(refresh) { AiProviders.modelFor(providerId, Prefs.aiModel(ctx)) }
 
     val problems = permissionChecks.count { it.first.ok != true } +
         (if (!voiceReady) 1 else 0) +
@@ -162,7 +165,10 @@ private fun SelfTestScreen(onClose: () -> Unit) {
         ResultText(voiceResult, voiceOk)
 
         Section("Brain")
+        CheckRow(Check("AI service", providerLabel, null))
         CheckRow(Check("Model key", if (keySet) "Set" else "Not set", if (keySet) null else false))
+        CheckRow(Check("Questions sent this week", Prefs.aiCallsThisWeek(ctx).toString(), null))
+        CheckRow(Check("Local-only mode", if (Prefs.localOnly(ctx)) "On" else "Off", null))
         Button(
             onClick = {
                 modelOk = null
@@ -245,7 +251,7 @@ private fun SelfTestScreen(onClose: () -> Unit) {
         CheckRow(Check("Edition", if (BuildConfig.SCREEN_CONTROL) "Direct (screen control build)" else "Play", null))
 
         Section("Build")
-        CheckRow(Check("Model", BuildConfig.ARK_MODEL, null))
+        CheckRow(Check("Model", modelName, null))
         CheckRow(Check("Key in app file", "No", null))
         CheckRow(Check("Language", Languages.nameFor(Prefs.language(ctx)), null))
         CheckRow(Check("Licence server", Prefs.serverUrl(ctx).ifBlank { "Not set" }, null))

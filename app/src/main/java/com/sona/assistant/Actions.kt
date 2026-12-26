@@ -140,8 +140,24 @@ object Actions {
         "Files" to listOf("com.google.android.documentsui", "com.android.documentsui"),
     )
 
+    /** Short names and common Hindi names for apps. */
+    private val appAliases: Map<String, String> = mapOf(
+        "wa" to "whatsapp", "wp" to "whatsapp", "watsapp" to "whatsapp",
+        "व्हाट्सएप" to "whatsapp", "वट्सएप" to "whatsapp",
+        "yt" to "youtube", "यूट्यूब" to "youtube", "yt music" to "youtube music",
+        "insta" to "instagram", "इंस्टा" to "instagram", "इंस्टाग्राम" to "instagram",
+        "fb" to "facebook", "फेसबुक" to "facebook",
+        "जीमेल" to "gmail", "मैप्स" to "maps", "नक्शा" to "maps",
+        "प्ले स्टोर" to "play store", "गैलरी" to "photos", "कैलकुलेटर" to "calculator",
+        "घड़ी" to "clock", "कैमरा" to "camera"
+    )
+
+    /** Canonical app name for a spoken name, or null when nothing fits. */
+    internal fun appName(query: String): String? = findApp(query)?.first
+
     private fun findApp(query: String): Pair<String, List<String>>? {
-        val q = query.lowercase().trim().removePrefix("the ").trim()
+        val raw = query.lowercase().trim()
+        val q = (appAliases[raw] ?: raw).removePrefix("the ").trim()
         if (q.isBlank()) return null
         val flat = q.replace(" ", "")
         // An exact name wins, so "YouTube Music" is not treated as "YouTube".
@@ -202,6 +218,7 @@ object Actions {
         val q = query.trim()
         if (q.isBlank()) return "What should I play?"
         val app = findApp(appQuery) ?: return "I did not find an app called $appQuery."
+        Prefs.setLastPlayed(c, q, app.first)
         if (app.first == "YouTube") return youtubeSearch(c, q)
         val pm = c.packageManager
         val pkg = app.second.firstOrNull { pm.getLaunchIntentForPackage(it) != null }
@@ -253,7 +270,7 @@ object Actions {
 
     /**
      * Finds the contact for a call or WhatsApp action.
-     * When two contacts fit, it asks which one first. The yes question comes after the choice.
+     * When more than one contact fits, it asks which one first.
      */
     fun resolveContact(
         c: Context,
@@ -262,7 +279,9 @@ object Actions {
         text: String = "",
         lang: String? = null
     ): ContactResolution {
-        val name = who.trim().removePrefix("to ").trim()
+        val rawName = who.trim().removePrefix("to ").trim()
+        // Saved corrections come first, so a known misheard name finds the right contact.
+        val name = Corrections.applyAlias(rawName, Prefs.contactAliases(c))
         if (name.isBlank()) {
             return ContactResolution.Failed(
                 when (kind) {
@@ -278,7 +297,7 @@ object Actions {
                 return ContactResolution.Found(pick.name, pick.number)
             }
             is ContactPick.Options -> {
-                PendingCall.set(pick.options, kind, text, lang)
+                PendingCall.set(pick.options, kind, text, lang, query = name)
                 val action = when (kind) {
                     PendingKind.CALL -> "call"
                     PendingKind.SMS -> "open the message"
@@ -297,11 +316,10 @@ object Actions {
         return ContactResolution.Failed("I did not find $name in your contacts.")
     }
 
-    /** Asks once for a contact call, then dials after yes. */
+    /** Calls directly when the contact is clear. Asks which one when more than one fits. */
     fun call(c: Context, who: String, lang: String? = null): String =
         when (val r = resolveContact(c, who, PendingKind.CALL, "", lang)) {
-            is ContactResolution.Found ->
-                PendingConfirm.askContact(PendingKind.CALL, r.name, r.number, "", lang)
+            is ContactResolution.Found -> dial(c, r.name, r.number)
             is ContactResolution.Asked -> r.reply
             is ContactResolution.Failed -> r.reply
         }
@@ -520,9 +538,27 @@ object Actions {
     }
 
     fun play(c: Context, query: String): String {
+        Prefs.setLastPlayed(c, query, "")
         val intent = Intent(MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH)
             .putExtra(SearchManager.QUERY, query)
         return launch(c, intent, "Playing $query.", "I could not find music for $query.")
+    }
+
+    /** Repeats the last song, video, or app play request. */
+    fun playAgain(c: Context): String {
+        val query = Prefs.lastPlayedQuery(c)
+        if (query.isBlank()) return "Nothing to play again yet. Play a song first."
+        val app = Prefs.lastPlayedApp(c)
+        return if (app.isBlank()) play(c, query) else playOn(c, query, app)
+    }
+
+    /** Opens a web link saved in a user skill. */
+    fun openUrl(c: Context, url: String): String {
+        val clean = url.trim()
+        if (!clean.startsWith("http://", true) && !clean.startsWith("https://", true)) {
+            return "I can only open web links."
+        }
+        return launch(c, Intent(Intent.ACTION_VIEW, Uri.parse(clean)), "Opening link.", "I could not open the link.")
     }
 
     // ---- phone info ----

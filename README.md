@@ -1,12 +1,15 @@
 # Sona
 
-A voice agent for Android. You speak, Sona acts: camera, calls, flashlight, volume, alarms, apps, web search. Anything else goes to an AI model and comes back as a spoken answer.
+Sona is a voice assistant for Android. You speak to it, or type a command, and it does something on the phone. If the request is a phone action, Sona handles it directly. If it is a general question, Sona sends it to an AI model and speaks the answer back to you.
 
-Phases 1 to 5 are built, plus the permission and UX work. Two builds exist: **play** (intents and public APIs only, no accessibility service) and **direct** (adds an optional screen control agent).
+The app is built in phases. Phases 1 to 5 are done, along with the permission and UX work. There are two builds:
 
-### Play build status
+- **play** — uses only intents and public APIs. It does not include the screen control agent.
+- **direct** — adds an optional screen control agent on top of the play build.
 
-To check this after any rebuild, run one full command line from the project folder:
+## Play build status
+
+To check this after a rebuild, run one full command from the project folder:
 
 ```bash
 cd D:/Photo/sona
@@ -27,4 +30,8 @@ directRelease apk ScreenAgentService refs: 1
 PASS
 ```
 
-The full check above builds the app and runs the tests, lint, and both release builds, then one helper checks the two merged manifests and the two release APKs for the screen agent. It prints the play and direct counts for both checks and prints `PASS` only when the play build has none and the direct build has it in both places. The last run was BUILD SUCCESSFUL, 282 tests per variant, 0 failures, 0 errors, lint 0 errors both variants, both release APKs present, and the screen agent proof helper printed PASS with play 0/0 and direct 1/1. The play claim and the release case are checked together, after the release assembles.
+That full check builds the app, runs the tests, runs lint, makes both release builds, and then runs one helper that looks at the two merged manifests and the two release APKs for the screen agent. It prints the play and direct counts for both checks. It prints `PASS` only when the play build has none and the direct build has it in both places.
+
+The last full run was BUILD SUCCESSFUL, with 282 tests per variant, 0 failures, 0 errors, lint 0 errors on both variants, both release APKs present, and the screen agent proof helper printing `PASS` with play 0/0 and direct 1/1. The play claim and the release case are checked together after the release assembles.
+
+This project is by Ankit Mondal.

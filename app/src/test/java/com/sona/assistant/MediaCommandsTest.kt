@@ -39,6 +39,16 @@ class MediaCommandsTest {
     }
 
     @Test
+    fun appAliasesResolve() {
+        assertEquals("WhatsApp", Actions.appName("wa"))
+        assertEquals("WhatsApp", Actions.appName("व्हाट्सएप"))
+        assertEquals("YouTube", Actions.appName("yt"))
+        assertEquals("YouTube Music", Actions.appName("yt music"))
+        assertEquals("Instagram", Actions.appName("insta"))
+        assertEquals("Facebook", Actions.appName("fb"))
+    }
+
+    @Test
     fun whatsappChatAndCall() {
         assertEquals(CommandKind.WHATSAPP_CALL, kind("call Ritam on WhatsApp"))
         assertEquals("ritam", arg("call Ritam on WhatsApp"))
