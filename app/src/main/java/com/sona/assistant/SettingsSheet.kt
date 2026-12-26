@@ -88,6 +88,8 @@ fun SettingsDialog(onClose: () -> Unit, onLargeTextChange: ((Boolean) -> Unit)? 
         model = Prefs.aiModel(ctx)
         server = Prefs.serverUrl(ctx)
         offlineSpeech = Prefs.preferOfflineSpeech(ctx)
+        langOpen = false
+        providerOpen = false
     }
 
     fun matches(vararg words: String): Boolean =
@@ -133,13 +135,13 @@ fun SettingsDialog(onClose: () -> Unit, onLargeTextChange: ((Boolean) -> Unit)? 
         if (uri != null) {
             backupMsg = try {
                 val text = ctx.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }.orEmpty()
-                val reply = Backup.restore(ctx, text, backupPassword)
-                if (reply.startsWith("Backup restored.")) {
+                val result = Backup.restoreResult(ctx, text, backupPassword)
+                if (result.ok) {
                     loadFromPrefs()
                     onLargeTextChange?.invoke(largeText)
                 }
                 refresh++
-                reply
+                result.message
             } catch (e: Exception) {
                 "Could not read the backup file."
             }
