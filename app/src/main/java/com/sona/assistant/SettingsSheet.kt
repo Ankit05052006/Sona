@@ -67,8 +67,28 @@ fun SettingsDialog(onClose: () -> Unit, onLargeTextChange: ((Boolean) -> Unit)? 
     var offlineSpeech by remember { mutableStateOf(Prefs.preferOfflineSpeech(ctx)) }
     var backupMsg by remember { mutableStateOf("") }
     var backupPassword by remember { mutableStateOf("") }
-    // After a restore, closing must not save old screen values over the restored settings.
-    var restoredOK by remember { mutableStateOf(false) }
+
+    /** Reloads every field from saved settings, used after a backup restore. */
+    fun loadFromPrefs() {
+        name = Prefs.userName(ctx)
+        voice = Prefs.voiceOn(ctx)
+        whisper = Prefs.whisperMode(ctx)
+        callerAnnounce = Prefs.callerAnnounce(ctx)
+        simpleMode = Prefs.simpleMode(ctx)
+        speechRate = Prefs.speechRate(ctx)
+        rejectUnknown = Prefs.rejectUnknown(ctx)
+        wake = Prefs.wakeEnabled(ctx)
+        localOnly = Prefs.localOnly(ctx)
+        reduceMotion = Prefs.reduceMotion(ctx)
+        largeText = Prefs.largeText(ctx)
+        screenConsent = Prefs.screenAgentConsent(ctx)
+        language = Prefs.language(ctx)
+        provider = Prefs.aiProvider(ctx)
+        key = Prefs.userApiKeyFor(ctx, provider)
+        model = Prefs.aiModel(ctx)
+        server = Prefs.serverUrl(ctx)
+        offlineSpeech = Prefs.preferOfflineSpeech(ctx)
+    }
 
     fun matches(vararg words: String): Boolean =
         search.isBlank() || words.any { it.contains(search, true) }
@@ -114,7 +134,10 @@ fun SettingsDialog(onClose: () -> Unit, onLargeTextChange: ((Boolean) -> Unit)? 
             backupMsg = try {
                 val text = ctx.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }.orEmpty()
                 val reply = Backup.restore(ctx, text, backupPassword)
-                if (reply.startsWith("Backup restored.")) restoredOK = true
+                if (reply.startsWith("Backup restored.")) {
+                    loadFromPrefs()
+                    onLargeTextChange?.invoke(largeText)
+                }
                 refresh++
                 reply
             } catch (e: Exception) {
@@ -146,7 +169,7 @@ fun SettingsDialog(onClose: () -> Unit, onLargeTextChange: ((Boolean) -> Unit)? 
     }
 
     fun finish() {
-        if (!restoredOK) save()
+        save()
         onClose()
     }
 
@@ -536,7 +559,7 @@ fun SettingsDialog(onClose: () -> Unit, onLargeTextChange: ((Boolean) -> Unit)? 
                 Spacer(Modifier.height(14.dp))
                 OutlinedButton(
                     onClick = {
-                        if (!restoredOK) save()
+                        save()
                         ctx.startActivity(Intent(ctx, PermissionDashboard::class.java))
                         onClose()
                     },
@@ -549,7 +572,7 @@ fun SettingsDialog(onClose: () -> Unit, onLargeTextChange: ((Boolean) -> Unit)? 
                 Spacer(Modifier.height(8.dp))
                 OutlinedButton(
                     onClick = {
-                        if (!restoredOK) save()
+                        save()
                         ctx.startActivity(Intent(ctx, RemindersActivity::class.java))
                         onClose()
                     },
@@ -562,7 +585,7 @@ fun SettingsDialog(onClose: () -> Unit, onLargeTextChange: ((Boolean) -> Unit)? 
                 Spacer(Modifier.height(8.dp))
                 OutlinedButton(
                     onClick = {
-                        if (!restoredOK) save()
+                        save()
                         ctx.startActivity(Intent(ctx, SelfTestActivity::class.java))
                         onClose()
                     },

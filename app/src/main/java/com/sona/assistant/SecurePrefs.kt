@@ -93,6 +93,13 @@ object SecurePrefs {
 
     fun removeFact(c: Context, relation: String) = remove(c, "fact_$relation")
 
+    /** Removes every encrypted fact slot, including old slots that no longer decrypt. */
+    fun clearFacts(c: Context) {
+        val e = sp(c).edit()
+        sp(c).all.keys.filter { it.startsWith("enc_fact_") }.forEach { e.remove(it) }
+        e.apply()
+    }
+
     /** All encrypted facts, keyed by bare relation (no "fact_" prefix). */
     fun allFacts(c: Context): Map<String, String> {
         val out = mutableMapOf<String, String>()

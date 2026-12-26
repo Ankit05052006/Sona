@@ -71,7 +71,8 @@ object Backup {
 
         Prefs.setNotes(c, data.notes)
         Prefs.setExpenses(c, data.expenses)
-        data.facts.forEach { (k, v) -> if (k.isNotBlank() && v.isNotBlank()) Prefs.setFact(c, k, v) }
+        // Restore replaces the whole fact list; old facts that are not in the backup are removed.
+        Prefs.replaceFacts(c, data.facts)
         Prefs.setContactAliases(c, data.aliases)
         Prefs.setFavourites(c, data.favourites.take(Favourites.MAX))
         Prefs.setCustomSkills(c, data.skills)
