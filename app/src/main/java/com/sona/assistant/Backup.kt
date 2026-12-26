@@ -2,6 +2,9 @@ package com.sona.assistant
 
 import android.content.Context
 
+/** Result of a restore attempt. [ok] is true only when the file was opened and applied. */
+data class BackupRestoreResult(val message: String, val ok: Boolean)
+
 /** Saves and restores local Sona data to a file. API keys are never included. */
 object Backup {
 
@@ -40,15 +43,19 @@ object Backup {
     }
 
     /** Applies a backup file. Old reminders are skipped so they do not all ring at once. */
-    fun restore(c: Context, raw: String, password: String = ""): String {
+    fun restore(c: Context, raw: String, password: String = ""): String =
+        restoreResult(c, raw, password).message
+
+    fun restoreResult(c: Context, raw: String, password: String = ""): BackupRestoreResult {
         val data = when (val opened = BackupCodec.open(raw, password.ifEmpty { null })) {
             is BackupOpen.Ok -> opened.data
-            BackupOpen.NeedPassword ->
-                return "This backup is locked. Type its password in the backup password box, then restore again."
-            BackupOpen.WrongPassword ->
-                return "Wrong backup password. Nothing was changed."
-            BackupOpen.BadFile ->
-                return "That file is not a Sona backup."
+            BackupOpen.NeedPassword -> return BackupRestoreResult(
+                "This backup is locked. Type its password in the backup password box, then restore again.", false
+            )
+            BackupOpen.WrongPassword -> return BackupRestoreResult(
+                "Wrong backup password. Nothing was changed.", false
+            )
+            BackupOpen.BadFile -> return BackupRestoreResult("That file is not a Sona backup.", false)
         }
         val validProviders = AiProviders.all.map { it.id }.toSet()
         val s = BackupRules.safeSettings(data.settings)
@@ -90,6 +97,8 @@ object Backup {
             skipped > 0 -> " $added reminders restored. $skipped old reminders were skipped."
             else -> " $added reminders restored."
         }
-        return "Backup restored. Close and reopen Sona to see all changes.$reminderText"
+        return BackupRestoreResult(
+            "Backup restored. Close and reopen Sona to see all changes.$reminderText", true
+        )
     }
 }
