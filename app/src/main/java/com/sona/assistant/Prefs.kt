@@ -446,6 +446,17 @@ object Prefs {
         sp(c).edit().putInt("false_wakes", 0).putBoolean("wake_strict", false).apply()
     }
 
+    /** Replaces every personal fact, used by backup restore. Old facts are removed first. */
+    fun replaceFacts(c: Context, facts: Map<String, String>) {
+        SecurePrefs.clearFacts(c)
+        val edit = sp(c).edit()
+        sp(c).all.keys.filter { it.startsWith("fact_") }.forEach { edit.remove(it) }
+        edit.apply()
+        facts.forEach { (relation, name) ->
+            if (relation.isNotBlank() && name.isNotBlank()) setFact(c, relation.trim(), name.trim())
+        }
+    }
+
     /** Replaces the note list, used by backup restore. */
     fun setNotes(c: Context, list: List<String>) {
         val clean = list.map { it.trim() }.filter { it.isNotEmpty() }.takeLast(100)
