@@ -44,7 +44,7 @@ object ToolRegistry {
     const val PERM_CONTACTS = "android.permission.READ_CONTACTS"
     const val PERM_CALL = "android.permission.CALL_PHONE"
     const val PERM_ANSWER = "android.permission.ANSWER_PHONE_CALLS"
-    const val PERM_END = "android.permission.ANSWER_PHONE_CALLS and android.permission.READ_PHONE_STATE"
+    const val PERM_END = "android.permission.ANSWER_PHONE_CALLS"
     const val PERM_LOCATION =
         "android.permission.ACCESS_FINE_LOCATION or android.permission.ACCESS_COARSE_LOCATION"
     const val PERM_CALENDAR = "android.permission.READ_CALENDAR"
@@ -58,8 +58,8 @@ object ToolRegistry {
         ToolParam(name, ParamType.TEXT, required = false, description = description)
 
     val all: List<ToolSpec> = listOf(
-        ToolSpec("open_app", "Open an app from Sona's fixed app list.",
-            listOf(t("app", "App name, for example WhatsApp or Gmail.")), PERM_NONE, RiskLevel.LOW),
+        ToolSpec("open_app", "Open any app installed on the phone by its shown name.",
+            listOf(t("app", "App name, for example Free Fire MAX, WhatsApp or Spotify.")), PERM_NONE, RiskLevel.LOW),
         ToolSpec("open_camera", "Open the phone's camera app for a photo, selfie or video.",
             listOf(ToolParam("mode", ParamType.ENUM, required = false,
                 description = "photo, selfie or video. Default is photo.",

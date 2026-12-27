@@ -29,4 +29,11 @@ class ProviderFailoverTest {
         assertTrue(ProviderFailover.isFailoverError("read timed out"))
         assertFalse(ProviderFailover.isFailoverError("Error 401 bad key"))
     }
+
+    @Test
+    fun modelErrors() {
+        assertTrue(ProviderFailover.isModelError("Error 404. model not found"))
+        assertTrue(ProviderFailover.isModelError("ModelNotOpen: model has not activated"))
+        assertFalse(ProviderFailover.isModelError("Error 400. Invalid JSON payload. Unknown name 'thinking'"))
+    }
 }

@@ -28,4 +28,15 @@ object ProviderFailover {
             m.contains("500") || m.contains("502") || m.contains("503") || m.contains("504") ||
             m.contains("unavailable") || m.contains("connect")
     }
+
+    /** True when the model name is not open for this key. Another model name can work. */
+    fun isModelError(message: String): Boolean {
+        val m = message.lowercase()
+        return m.contains("404") || m.contains("model not found") ||
+            m.contains("not found for api version") || m.contains("modelnotopen") ||
+            m.contains("model not open") || m.contains("does not exist") ||
+            m.contains("invalid model") || m.contains("invalid name") ||
+            m.contains("unknown model") || m.contains("no such model") ||
+            m.contains("not supported for model")
+    }
 }

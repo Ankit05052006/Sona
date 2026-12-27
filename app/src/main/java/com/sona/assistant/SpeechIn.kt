@@ -69,7 +69,7 @@ class SpeechIn(
             override fun onEndOfSpeech() {}
             override fun onEvent(eventType: Int, params: Bundle?) {}
 
-            override fun onError(error: Int) {
+                        override fun onError(error: Int) {
                 if (mySession != session) return
                 if (OfflineSpeech.shouldRetryOnDevice(error, triedOnDevice, Build.VERSION.SDK_INT, onDeviceAvailable())) {
                     triedOnDevice = true
@@ -82,9 +82,11 @@ class SpeechIn(
                 releaseRoute()
                 destroyEngine()
                 onError(errorText(error))
+                Sona.stopListening()
             }
 
-            override fun onResults(results: Bundle?) {
+
+                        override fun onResults(results: Bundle?) {
                 if (mySession != session) return
                 running = false
                 releaseRoute()
@@ -92,14 +94,17 @@ class SpeechIn(
                 val text = list?.firstOrNull()?.trim().orEmpty()
                 destroyEngine()
                 if (text.isEmpty()) onError("I did not catch that.") else onFinal(text)
+                Sona.stopListening()
             }
 
-            override fun onPartialResults(partialResults: Bundle?) {
+
+                                    override fun onPartialResults(partialResults: Bundle?) {
                 if (mySession != session) return
                 val list = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                 val text = list?.firstOrNull()?.trim().orEmpty()
                 if (text.isNotEmpty()) onPartial(text)
             }
+
         })
 
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
@@ -107,7 +112,7 @@ class SpeechIn(
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, Prefs.language(context))
             // Android 13+ can pick the spoken language itself from this preferred list.
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, arrayListOf("en-US", Prefs.language(context)))
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, arrayListOf(Prefs.language(context)))
                 putExtra(RecognizerIntent.EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE, true)
             }
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)

@@ -75,11 +75,19 @@ object AnswerLanguage {
 
     /**
      * Same language as the question when the script is sure and the phone has that voice.
-     * Otherwise English. Null from the detector or a missing voice means English.
+     * Latin script, mixed text, and unsure text use the language from Settings.
+     * English when the phone has no voice for the language.
      */
     fun forQuestion(c: Context, question: String): String {
-        val detected = LanguageDetect.detect(question, Prefs.language(c)) ?: return "en-US"
-        if (detected.startsWith("en")) return "en-US"
-        return if (SpeechOut.hasVoice(detected)) detected else "en-US"
+        val chosen = Prefs.language(c)
+        val detected = LanguageDetect.detect(question, chosen)
+        // Latin script and unsure text use the language from Settings.
+        val want = if (detected == null || detected == "en-US") chosen else detected
+        if (want.startsWith("en")) return "en-US"
+        // The voice engine may still be loading. Keep the language; the engine falls back to English.
+        if (!SpeechOut.isReady()) return want
+        if (SpeechOut.hasVoice(want)) return want
+        if (chosen != want && !chosen.startsWith("en") && SpeechOut.hasVoice(chosen)) return chosen
+        return "en-US"
     }
 }

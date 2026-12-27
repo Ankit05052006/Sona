@@ -21,8 +21,12 @@ android {
         versionCode = 1
         versionName = "0.1.0"
 
-        // No API key is built into the APK. A shared key lives on the licence server.
+        // No API key is committed to the repo. Optional private keys come from local.properties.
         buildConfigField("String", "ARK_MODEL", "\"dola-seed-2-1-turbo-260628\"")
+        fun prop(name: String): String =
+            (localProps.getProperty(name) ?: "").trim().replace("\\", "\\\\").replace("\"", "\\\"")
+        buildConfigField("String", "DEFAULT_GEMINI_KEY", "\"" + prop("SONA_GEMINI_KEY") + "\"")
+        buildConfigField("String", "DEFAULT_BYTEPLUS_KEY", "\"" + prop("SONA_ARK_KEY") + "\"")
 
         // The sherpa-onnx wake word library ships four ABIs. Phones use arm64-v8a or
         // armeabi-v7a, so the other two are left out to keep the APK smaller.
@@ -31,13 +35,13 @@ android {
         }
     }
 
-    // Two product flavors (Phase 5). The play build has intents and public APIs only.
-    // The direct build adds an optional AccessibilityService screen agent.
+    // Two product flavors. Both include the optional AccessibilityService screen agent,
+    // so both can tap the End call button when Telecom blocks a hang up.
     flavorDimensions += "edition"
     productFlavors {
         create("play") {
             dimension = "edition"
-            buildConfigField("boolean", "SCREEN_CONTROL", "false")
+            buildConfigField("boolean", "SCREEN_CONTROL", "true")
         }
         create("direct") {
             dimension = "edition"

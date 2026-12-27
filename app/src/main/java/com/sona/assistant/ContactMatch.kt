@@ -18,23 +18,15 @@ sealed class ContactPick {
     object None : ContactPick()
 }
 
-/**
- * Finds the contact the user asked for. Pure Kotlin so it has unit tests.
- * When two contacts fit, or the name is only a close sound match, it returns a list
- * of choices instead of picking one on its own.
- */
+/** Finds the contact the user asked for. Pure Kotlin so it has unit tests. */
 object ContactMatch {
 
     private const val FUZZY_AT = 0.55
-    /** A single close sound match at or above this score can dial without a choice. */
     private const val DIRECT_FUZZY_AT = 0.88
-    /** A direct sound match also needs this much plain spelling closeness. */
     private const val DIRECT_RAW_AT = 0.85
-    /** Two choices closer than this to each other are treated as ambiguous. */
     private const val MARGIN = 0.10
 
     fun norm(s: String): String =
-        // NFKD plus a letters-only filter also handles accents and non-Latin scripts.
         java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFKD)
             .lowercase(Locale.US)
             .map { ch -> if (ch.isLetterOrDigit()) ch else ' ' }
@@ -42,11 +34,6 @@ object ContactMatch {
             .replace(Regex("\\s+"), " ")
             .trim()
 
-    /**
-     * Normalises a name the way speech engines spell it. Long vowels, breathy letters,
-     * and doubled letters are made the same. For example "Reetam", "Ritham", and "Ritam"
-     * all become "ritam", and "Ankeet" becomes "ankit".
-     */
     fun spokenNorm(s: String): String =
         norm(s).split(" ").joinToString(" ") { raw ->
             val replaced = raw
@@ -71,7 +58,6 @@ object ContactMatch {
             out.toString()
         }
 
-    /** Lower is better. Null means this contact does not fit strongly. */
     private fun strongScore(query: String, name: String): Int? {
         val full = spokenNorm(name)
         if (full.isEmpty()) return null
@@ -101,10 +87,6 @@ object ContactMatch {
         return prev[b.length]
     }
 
-    /**
-     * A rough sound pattern: drop vowels, collapse doubled letters, and treat
-     * letters that sound alike as the same (w/v, b/p, d/t, g/k, s/z).
-     */
     private fun soundPattern(text: String): String {
         val out = StringBuilder()
         for (ch in spokenNorm(text).replace(" ", "")) {
@@ -126,7 +108,6 @@ object ContactMatch {
         return out.toString()
     }
 
-    /** Plain spelling closeness between two spoken-normalized names. 1.0 is the same word. */
     private fun rawSimilarity(query: String, full: String): Double {
         if (full.isEmpty()) return 0.0
         var best = 0.0
@@ -139,13 +120,11 @@ object ContactMatch {
         return best
     }
 
-    /** 1.0 is the same word, 0.0 is not close. Uses the spoken spelling of both names. */
     private fun similarity(rawQuery: String, name: String): Double {
         val query = spokenNorm(rawQuery)
         val full = spokenNorm(name)
         if (full.isEmpty()) return 0.0
         val best = rawSimilarity(query, full)
-        // Long names can be heard with different sounds: compare sound patterns too.
         if (query.length >= 5) {
             val qs = soundPattern(query)
             if (qs.length >= 2) {
@@ -169,7 +148,6 @@ object ContactMatch {
         if (query.isEmpty()) return ContactPick.None
         if (query.all { it.isDigit() }) return ContactPick.None
 
-        // Strong matches: exact name, first name, or name starting with the words.
         val strong = ArrayList<Pair<ContactEntry, Int>>()
         for (entry in contacts) {
             val s = strongScore(query, entry.name) ?: continue
@@ -183,9 +161,6 @@ object ContactMatch {
                 .map { ContactOption(it.first.name, it.first.number) to it.second }
                 .distinctBy { norm(it.first.name) to digitsOf(it.first.number) }
                 .take(5)
-            // Call without asking only when one person has an exact name or first-name match.
-            // An exact full name also wins over a different contact that only shares the first name.
-            // Prefix fits, substring fits, and two numbers for the same name always ask first.
             if (options.size == 1 && options[0].second <= 1) {
                 return ContactPick.One(options[0].first.name, options[0].first.number)
             }
@@ -196,7 +171,6 @@ object ContactMatch {
             return ContactPick.Options(options.map { it.first }, fuzzy = false)
         }
 
-        // No strong match. Try close sound matches (for example "Sonnodip" for "Shournodip").
         if (query.length < 3) return ContactPick.None
         val fuzzy = contacts.map { entry -> ContactOption(entry.name, entry.number) to similarity(query, entry.name) }
             .filter { it.second >= FUZZY_AT }
@@ -205,8 +179,6 @@ object ContactMatch {
         if (fuzzy.isEmpty()) return ContactPick.None
         val top = fuzzy[0]
         val second = fuzzy.getOrNull(1)?.second ?: 0.0
-        // One clear sound match can dial at once. Two close matches stay a choice.
-        // The plain spelling must also be close, so short names like Kiran and Karan stay a choice.
         if (top.second >= DIRECT_FUZZY_AT &&
             rawSimilarity(query, spokenNorm(top.first.name)) >= DIRECT_RAW_AT &&
             top.second - second >= MARGIN
@@ -217,27 +189,29 @@ object ContactMatch {
     }
 }
 
-enum class PendingKind { CALL, WHATSAPP_CHAT, WHATSAPP_CALL, SMS }
+enum class PendingKind { CALL, WHATSAPP_CHAT, WHATSAPP_CALL, SMS, SHARE }
+
+fun pendingKindForAction(action: String): PendingKind = when {
+    action == "call" -> PendingKind.CALL
+    action == "open the message" -> PendingKind.SMS
+    action.startsWith("open the chat") -> PendingKind.WHATSAPP_CHAT
+    else -> PendingKind.WHATSAPP_CHAT
+}
 
 data class PendingChoice(
     val kind: PendingKind,
     val options: List<ContactOption>,
     val text: String = "",
     val lang: String? = null,
-    /** Steps already planned before this contact choice. */
     val before: List<PlannedStep> = emptyList(),
-    /** Tool calls still to plan after this contact choice. */
     val after: List<ToolCall> = emptyList(),
-    /** The name the user spoke, so a chosen contact becomes a saved correction. */
     val query: String = ""
 )
 
-/** Remembers the contact choices and what to do with the chosen contact. */
 object PendingCall {
     @Volatile
     private var choice: PendingChoice? = null
     private val _choice = kotlinx.coroutines.flow.MutableStateFlow<PendingChoice?>(null)
-    /** Lets the screen show tappable choice cards. */
     val choiceFlow: kotlinx.coroutines.flow.StateFlow<PendingChoice?> = _choice
 
     fun set(
@@ -249,6 +223,8 @@ object PendingCall {
         after: List<ToolCall> = emptyList(),
         query: String = ""
     ) {
+        // A contact list never sits beside an old yes or cancel question.
+        PendingConfirm.clear()
         val next = PendingChoice(kind, list, text, lang, before, after, query)
         choice = next
         _choice.value = next
@@ -261,7 +237,33 @@ object PendingCall {
     }
 }
 
-/** Reads the answer to "which one?": first, second, 1, 2, or cancel. */
+fun contactChoicePromptText(options: List<ContactOption>, kind: PendingKind): String {
+    val list = options.mapIndexed { i, o ->
+        val tail = o.number.filter { it.isDigit() }.takeLast(4)
+        val repeated = ContactMatch.norm(o.name)
+        val label = if (options.count { ContactMatch.norm(it.name) == repeated } > 1 && tail.length == 4)
+            "${o.name} (ending $tail)" else o.name
+        "${i + 1}. $label"
+    }.joinToString(", ")
+    val how = when (kind) {
+        PendingKind.CALL -> "to call"
+        PendingKind.SMS -> "to send the message to"
+        PendingKind.WHATSAPP_CHAT, PendingKind.WHATSAPP_CALL -> "to open the chat with"
+        else -> "to open the chat with"
+    }
+    return if (kind == PendingKind.CALL) {
+        if (options.size == 1) "Did you mean $list? Say 1 to call."
+        else "I found more than one contact: $list. Say 1 or 2 to call."
+    } else {
+        if (options.size == 1) "Did you mean $list? Say 1 to $how, or cancel."
+        else "I found more than one contact: $list. Say first, second, or cancel."
+    }
+}
+
+object ContactChoicePrompt {
+    fun text(options: List<ContactOption>, kind: PendingKind): String = contactChoicePromptText(options, kind)
+}
+
 object CallChoice {
 
     private val first = setOf(
@@ -295,7 +297,6 @@ object CallChoice {
     private fun clean(raw: String): String =
         raw.lowercase(Locale.US).trim().trim('.', '!', '?', ',').replace(Regex("\\s+"), " ")
 
-    /** Returns the zero-based option number, or null when the words are not a choice. */
     fun parse(raw: String, count: Int): Int? {
         val t = clean(raw)
         val index = when {
@@ -311,16 +312,13 @@ object CallChoice {
 
     fun isCancel(raw: String): Boolean = clean(raw) in cancel
 
-    /** Dial the option the user chose, or cancel. Null means the words are not a choice. */
     fun decide(raw: String, options: List<ContactOption>): CallDecision? {
         if (options.isEmpty()) return null
         val index = parse(raw, options.size)
         if (index != null) return CallDecision.Dial(options[index])
         if (isCancel(raw)) return CallDecision.Cancel
         val t = clean(raw)
-        // When Sona reads one name back to confirm, "yes" accepts it.
         if (options.size == 1 && t in yes) return CallDecision.Dial(options[0])
-        // Saying the full contact name again chooses that option, including a spoken variant.
         val nameQuery = ContactMatch.spokenNorm(raw)
         if (nameQuery.isNotEmpty()) {
             val byName = options.filter { ContactMatch.spokenNorm(it.name) == nameQuery }

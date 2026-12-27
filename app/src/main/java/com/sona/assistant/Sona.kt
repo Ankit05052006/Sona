@@ -51,6 +51,7 @@ object Sona {
     private var speechIn: SpeechIn? = null
 
     fun init(c: Context) {
+        Prefs.applyBuiltInKeys(c)
         if (context == null) {
             context = c.applicationContext
             // Bring back the last chat lines after a restart.
@@ -211,7 +212,10 @@ object Sona {
     private fun idleAndWake() {
         _state.value = SonaState.IDLE
         val c = context ?: return
-        if (Prefs.wakeEnabled(c)) WakeService.instance?.resumeLoop()
+        if (Prefs.wakeEnabled(c)) {
+            val wake = WakeService.instance
+            if (wake != null) wake.resumeLoop() else WakeService.start(c)
+        }
     }
 
     /** The user interrupted Sona while it spoke. Stop the voice and listen to the new command. */
@@ -271,6 +275,8 @@ object Sona {
         } catch (e: Exception) {
             Log.w(TAG, "foreground service failed", e)
         }
+        // Clear any old microphone session first, so a new tap always starts.
+        speechIn?.stop()
         speechIn?.start()
     }
 

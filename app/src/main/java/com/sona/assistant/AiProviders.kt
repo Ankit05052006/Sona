@@ -19,7 +19,7 @@ object AiProviders {
             id = "gemini",
             label = "Google Gemini (free tier)",
             baseUrl = "https://generativelanguage.googleapis.com/v1beta/openai",
-            defaultModel = "gemini-3.8-flash",
+            defaultModel = "gemini-3.5-flash-lite",
             note = "Free key from Google AI Studio. Free-tier questions may be used to improve Google products. " +
                 "Phone commands work with no key."
         ),
@@ -46,4 +46,27 @@ object AiProviders {
 
     fun modelFor(id: String, saved: String): String =
         saved.trim().ifBlank { byId(id).defaultModel }
+
+    /** Models to try for one provider, starting with the saved model if any. */
+    fun modelsFor(id: String, saved: String): List<String> {
+        val provider = byId(id)
+        val primary = saved.trim().ifBlank { provider.defaultModel }
+        return listOf(primary) + fallbackModels(provider)
+    }
+
+    /** Fallback models for a provider, tried when the user's model name is not open. */
+    private fun fallbackModels(provider: AiProvider): List<String> = when (provider.id) {
+        "gemini" -> listOf(
+            "gemini-3.6-flash",
+            "gemini-3.1-flash-lite",
+            "gemini-flash-lite-latest",
+            "gemini-3.8-flash",
+            "gemini-flash-latest"
+        )
+        "byteplus" -> listOf(
+            "seed-2-0-lite-260428",
+            "seed-2-0-mini-260428"
+        )
+        else -> emptyList()
+    }
 }

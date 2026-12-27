@@ -108,8 +108,8 @@ object Actions {
     // ---- apps ----
 
     /**
-     * The only apps "open <app>" can start. Android Play does not allow scanning all apps.
-     * Each package is also listed in AndroidManifest.xml under <queries>.
+     * Known package names for common apps. Used as a fallback and for package aliases.
+     * The main path reads every app that has a launcher icon on this phone.
      */
     private val appList: List<Pair<String, List<String>>> = listOf(
         "WhatsApp" to listOf("com.whatsapp"),
@@ -140,45 +140,97 @@ object Actions {
         "Files" to listOf("com.google.android.documentsui", "com.android.documentsui"),
     )
 
-    /** Short names and common Hindi names for apps. */
-    private val appAliases: Map<String, String> = mapOf(
-        "wa" to "whatsapp", "wp" to "whatsapp", "watsapp" to "whatsapp",
-        "व्हाट्सएप" to "whatsapp", "वट्सएप" to "whatsapp",
-        "yt" to "youtube", "यूट्यूब" to "youtube", "yt music" to "youtube music",
-        "insta" to "instagram", "इंस्टा" to "instagram", "इंस्टाग्राम" to "instagram",
-        "fb" to "facebook", "फेसबुक" to "facebook",
-        "जीमेल" to "gmail", "मैप्स" to "maps", "नक्शा" to "maps",
-        "प्ले स्टोर" to "play store", "गैलरी" to "photos", "कैलकुलेटर" to "calculator",
-        "घड़ी" to "clock", "कैमरा" to "camera"
-    )
+    /** One app that can be opened, with every package that belongs to its name. */
+    private data class AppTarget(val label: String, val packages: List<String>)
 
-    /** Canonical app name for a spoken name, or null when nothing fits. */
-    internal fun appName(query: String): String? = findApp(query)?.first
+    /** All apps with a launcher icon on this phone, plus known aliases for installed apps. */
+    private fun installedApps(c: Context): List<AppEntry> {
+        val pm = c.packageManager
+        val found = LinkedHashMap<String, AppEntry>()
+        try {
+            val main = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+            @Suppress("DEPRECATION")
+            val list = pm.queryIntentActivities(main, 0)
+            for (info in list) {
+                val pkg = info.activityInfo?.packageName ?: continue
+                val label = try { info.loadLabel(pm).toString().trim() } catch (_: Exception) { "" }
+                if (label.isBlank()) continue
+                found.putIfAbsent(pkg, AppEntry(label, pkg))
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "installed app scan failed", e)
+        }
+        // Keep known names and package aliases working even when a ROM hides a launcher entry.
+        for ((name, packages) in appList) {
+            for (pkg in packages) {
+                if (found.containsKey(pkg)) continue
+                val installed = try { pm.getLaunchIntentForPackage(pkg) != null } catch (_: Exception) { false }
+                if (installed) found[pkg] = AppEntry(name, pkg)
+            }
+        }
+        // Include every installed app that has a launch screen, even if it has no launcher icon.
+        try {
+            for (info in pm.getInstalledApplications(0)) {
+                val pkg = info.packageName ?: continue
+                if (found.containsKey(pkg)) continue
+                val launches = try { pm.getLaunchIntentForPackage(pkg) != null } catch (_: Exception) { false }
+                if (!launches) continue
+                val label = try { pm.getApplicationLabel(info).toString().trim() } catch (_: Exception) { "" }
+                if (label.isBlank()) continue
+                found[pkg] = AppEntry(label, pkg)
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "full app scan failed", e)
+        }
+        return found.values.toList()
+    }
 
-    private fun findApp(query: String): Pair<String, List<String>>? {
-        val raw = query.lowercase().trim()
-        val q = (appAliases[raw] ?: raw).removePrefix("the ").trim()
+    private fun fallbackApp(query: String): Pair<String, List<String>>? {
+        val raw = query.lowercase().trim().removePrefix("the ").trim()
+        val q = (AppAliases.map[raw] ?: raw).removeSuffix(" application").removeSuffix(" app").trim()
         if (q.isBlank()) return null
         val flat = q.replace(" ", "")
-        // An exact name wins, so "YouTube Music" is not treated as "YouTube".
         appList.firstOrNull { (name, _) ->
             val n = name.lowercase()
             n == q || n.replace(" ", "") == flat
         }?.let { return it }
         return appList.firstOrNull { (name, _) ->
             val n = name.lowercase()
-            n.startsWith(q) || n.contains(q) || q.contains(n)
+            q.length >= 3 && (n.startsWith(q) || n.contains(q) || q.contains(n))
         }
+    }
+
+    /** Finds any app on this phone by its shown name, alias or package name. */
+    private fun resolveApp(c: Context, query: String): AppTarget? {
+        val raw = query.trim()
+        if (raw.isBlank()) return null
+        AppMatch.pick(raw, installedApps(c))?.let { app ->
+            return AppTarget(app.label, listOf(app.packageName))
+        }
+        val fallback = fallbackApp(raw) ?: return null
+        val pm = c.packageManager
+        val packages = fallback.second.filter { pkg ->
+            try { pm.getLaunchIntentForPackage(pkg) != null } catch (_: Exception) { false }
+        }
+        if (packages.isEmpty()) return null
+        return AppTarget(fallback.first, packages)
+    }
+
+    /** Canonical app name for a spoken name, or null when nothing fits. */
+    internal fun appName(query: String): String? {
+        val known = appList.map { AppEntry(it.first, it.second.first()) }
+        AppMatch.pick(query, known)?.let { return it.label }
+        return fallbackApp(query)?.first
     }
 
     fun openApp(c: Context, query: String): String {
         if (query.trim().isBlank()) return "Which app?"
-        val app = findApp(query) ?: return "I did not find an app called $query. I can open " +
-            appList.joinToString(", ") { it.first } + "."
+        val app = resolveApp(c, query)
+            ?: return "I did not find an app called $query on this phone."
         val pm = c.packageManager
-        val intent = app.second.firstNotNullOfOrNull { pm.getLaunchIntentForPackage(it) }
-            ?: return "I did not find ${app.first} on this phone."
-        return launch(c, intent, "Opening ${app.first}.", "I could not open ${app.first}.")
+        val intent = app.packages.firstNotNullOfOrNull { pm.getLaunchIntentForPackage(it) }
+            ?: return "I found ${app.label}, but it has no launch screen."
+        return launch(c, intent, "Opening ${app.label}.", "I could not open ${app.label}.")
     }
 
     // ---- YouTube and music ----
@@ -212,33 +264,59 @@ object Actions {
         else "I could not open YouTube. Check that YouTube is installed."
     }
 
-    /** Plays or searches a song in one named app. */
+    /** Plays or searches a song in one app, which can be any app on this phone. */
     fun playOn(c: Context, query: String, appQuery: String): String {
         if (blockedInBackground(c)) return blockedMessage(c)
         val q = query.trim()
         if (q.isBlank()) return "What should I play?"
-        val app = findApp(appQuery) ?: return "I did not find an app called $appQuery."
-        Prefs.setLastPlayed(c, q, app.first)
-        if (app.first == "YouTube") return youtubeSearch(c, q)
+        val app = resolveApp(c, appQuery)
+            ?: return "I did not find an app called $appQuery on this phone."
+        return playOnTarget(c, q, app)
+    }
+
+    private fun playOnTarget(c: Context, q: String, app: AppTarget): String {
+        if (blockedInBackground(c)) return blockedMessage(c)
         val pm = c.packageManager
-        val pkg = app.second.firstOrNull { pm.getLaunchIntentForPackage(it) != null }
-            ?: return "I did not find ${app.first} on this phone."
-        if (app.first == "YouTube Music") {
-            val url = "https://music.youtube.com/search?q=" + Uri.encode(q)
-            val tries = listOf(
-                Intent(Intent.ACTION_VIEW, Uri.parse(url)).setPackage(pkg),
-                Intent(MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH).putExtra(SearchManager.QUERY, q).setPackage(pkg)
-            )
-            if (startFirst(c, tries)) return "Opening YouTube Music for $q."
+        val pkg = app.packages.firstOrNull { pm.getLaunchIntentForPackage(it) != null }
+            ?: return "I did not find ${app.label} on this phone."
+        Prefs.setLastPlayed(c, q, app.label)
+        val label = app.label
+        if (pkg == "com.google.android.youtube" || label.equals("YouTube", ignoreCase = true)) {
+            return youtubeSearch(c, q)
         }
-        val playIntent = Intent(MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH).apply {
+        val encoded = Uri.encode(q)
+        val tries = ArrayList<Intent>()
+        // Most music apps use this standard voice-play intent to play the named song.
+        tries.add(Intent(MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH).apply {
             putExtra(SearchManager.QUERY, q)
             setPackage(pkg)
+        })
+                // Search links for music apps. Each link opens the song search in that app.
+        val links = when {
+            pkg == "com.spotify.music" ->
+                listOf("spotify:search:$encoded", "https://open.spotify.com/search/$encoded")
+            pkg == "com.google.android.apps.youtube.music" || label.contains("youtube music", true) ->
+                listOf("https://music.youtube.com/search?q=$encoded")
+            pkg == "com.jio.media.jiobeats" -> listOf("https://www.jiosaavn.com/search/$encoded")
+            pkg == "com.gaana" -> listOf("https://gaana.com/search/$encoded")
+            pkg == "com.wynk.music" -> listOf("https://wynk.in/music/search?q=$encoded")
+            pkg == "com.soundcloud.android" -> listOf("https://soundcloud.com/search?q=$encoded")
+            pkg == "deezer.android.app" ->
+                listOf("deezer://www.deezer.com/search/$encoded", "https://www.deezer.com/search/$encoded")
+            pkg == "com.amazon.mp3" -> listOf("https://music.amazon.in/search/$encoded")
+            else -> emptyList()
         }
-        if (startFirst(c, listOf(playIntent))) return "Playing $q on ${app.first}."
+        for (link in links) {
+            tries.add(Intent(Intent.ACTION_VIEW, Uri.parse(link)).setPackage(pkg))
+        }
+        tries.add(Intent(Intent.ACTION_SEARCH).apply {
+            putExtra(SearchManager.QUERY, q)
+            setPackage(pkg)
+        })
+        if (startFirst(c, tries)) return "Playing $q on $label."
         val home = pm.getLaunchIntentForPackage(pkg)
-            ?: return "I did not find ${app.first} on this phone."
-        return launch(c, home, "Opening ${app.first}. Search for $q and press play.", "I could not open ${app.first}.")
+            ?: return "I did not find $label on this phone."
+        return launch(c, home, "Opening $label. Search for $q and press play.", "I could not open $label.")
     }
 
     // ---- calls and WhatsApp ----
@@ -298,13 +376,8 @@ object Actions {
             }
             is ContactPick.Options -> {
                 PendingCall.set(pick.options, kind, text, lang, query = name)
-                val action = when (kind) {
-                    PendingKind.CALL -> "call"
-                    PendingKind.SMS -> "open the message"
-                    else -> "open the chat"
-                }
                 return ContactResolution.Asked(
-                    askWhichContact(pick.options, action), pick.options, kind, text
+                    ContactChoicePrompt.text(pick.options, kind), pick.options, kind, text
                 )
             }
             ContactPick.None -> PendingCall.clear()
@@ -345,19 +418,10 @@ object Actions {
         }
     }
 
-    /** Lists the contact choices and waits for "first", "second", or "cancel". */
-    private fun askWhichContact(options: List<ContactOption>, action: String): String {
-        val nameCounts = options.groupingBy { ContactMatch.norm(it.name) }.eachCount()
-        val list = options.mapIndexed { i, o ->
-            val tail = o.number.filter { it.isDigit() }.takeLast(4)
-            val label = if ((nameCounts[ContactMatch.norm(o.name)] ?: 0) > 1 && tail.length == 4)
-                "${o.name} (ending $tail)" else o.name
-            "${i + 1}. $label"
-        }.joinToString(", ")
-        return if (options.size == 1)
-            "I did not find an exact match. Did you mean $list? Say yes or first to $action, or cancel."
-        else
-            "I found more than one contact: $list. Say first, second, or cancel."
+        /** Builds the spoken prompt for a list of contact choices. Calls use 1 or 2 with no cancel. */
+    /** Builds the spoken prompt for a list of contact choices. Calls use 1 or 2 with no cancel. */
+        private fun askWhichContact(options: List<ContactOption>, action: String): String {
+        return ContactChoicePrompt.text(options, pendingKindForAction(action))
     }
 
     fun openWhatsAppChat(
@@ -397,25 +461,27 @@ object Actions {
         return launch(c, intent, reply, "I could not start the call.")
     }
 
-    fun endCall(c: Context): String {
-        if (Build.VERSION.SDK_INT < 28) return "This Android version does not let apps end calls."
-        if (ContextCompat.checkSelfPermission(c, Manifest.permission.ANSWER_PHONE_CALLS) != PackageManager.PERMISSION_GRANTED ||
-            ContextCompat.checkSelfPermission(c, Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED
-        ) return "Give me the phone permission first, then I can end calls."
-        val telecom = c.getSystemService(TelecomManager::class.java)
-            ?: return "This phone has no call service."
-        return try {
-            if (!telecom.isInCall) {
-                "There is no call to end."
-            } else if (telecom.endCall()) {
-                "Call ended."
-            } else {
-                "The phone did not let me end the call."
+        fun endCall(c: Context): String {
+        val canUseTelecom = Build.VERSION.SDK_INT >= 28 &&
+            ContextCompat.checkSelfPermission(c, Manifest.permission.ANSWER_PHONE_CALLS) ==
+            PackageManager.PERMISSION_GRANTED
+        if (canUseTelecom) {
+            val telecom = c.getSystemService(TelecomManager::class.java)
+            if (telecom != null) {
+                try {
+                    // Call endCall() directly. Some phones report isInCall false for VoLTE and dual SIM calls.
+                    if (telecom.endCall()) return "Call ended."
+                } catch (e: Exception) {
+                    Log.w(TAG, "endCall failed", e)
+                }
             }
-        } catch (e: Exception) {
-            Log.w(TAG, "endCall failed", e)
-            "The phone blocked me from ending the call. Turn on call screening in Settings."
         }
+        // Phone and WhatsApp calls can block the Telecom route. Tap the red End button on the screen.
+        ScreenAgent.hangUpCall(c)?.let { return it }
+        if (Build.VERSION.SDK_INT < 28) return "This Android version does not let apps end calls."
+        if (!canUseTelecom) return "Allow the End and answer calls permission in Sona Settings first."
+        return "There is no call to end, or Android did not let me end it. Check the phone permission. " +
+            "Some phones do not let other apps hang up a call. For WhatsApp calls, turn on Screen control in Settings."
     }
 
     @Suppress("DEPRECATION")
@@ -537,11 +603,44 @@ object Actions {
         return launch(c, intent, "Opening the map for $place.", "I could not open the map.")
     }
 
+    /** Known music apps, best first. */
+    private val musicPackages = listOf(
+        "com.google.android.apps.youtube.music", "com.spotify.music", "com.jio.media.jiobeats",
+        "com.gaana", "com.wynk.music", "com.soundcloud.android", "deezer.android.app", "com.amazon.mp3"
+    )
+
     fun play(c: Context, query: String): String {
-        Prefs.setLastPlayed(c, query, "")
-        val intent = Intent(MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH)
-            .putExtra(SearchManager.QUERY, query)
-        return launch(c, intent, "Playing $query.", "I could not find music for $query.")
+        if (blockedInBackground(c)) return blockedMessage(c)
+        val q = query.trim()
+        if (q.isBlank()) return "What should I play?"
+        // Use the last music app first, so repeated songs go to the same place.
+        val last = Prefs.lastPlayedApp(c)
+        if (last.isNotBlank()) {
+            resolveApp(c, last)?.let { return playOnTarget(c, q, it) }
+        }
+        // Use a known music app on this phone, so one app starts and no chooser opens.
+        val known = installedApps(c)
+            .filter { it.packageName in musicPackages }
+            .minByOrNull { musicPackages.indexOf(it.packageName) }
+        if (known != null) {
+            return playOnTarget(c, q, AppTarget(known.label, listOf(known.packageName)))
+        }
+        val generic = Intent(MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH)
+            .putExtra(SearchManager.QUERY, q)
+        if (startFirst(c, listOf(generic))) {
+            Prefs.setLastPlayed(c, q, "")
+            return "Playing $q."
+        }
+        // No default music app. Pick any music app that is really on this phone.
+        val music = installedApps(c)
+            .filter { AppMatch.isMusicApp(it) && !AppMatch.norm(it.label).contains("record") }
+            .sortedBy { AppMatch.norm(it.label).length }
+            .firstOrNull()
+        if (music != null) {
+            return playOnTarget(c, q, AppTarget(music.label, listOf(music.packageName)))
+        }
+        resolveApp(c, "YouTube")?.let { return playOnTarget(c, q, it) }
+        return "I did not find a music app on this phone."
     }
 
     /** Repeats the last song, video, or app play request. */

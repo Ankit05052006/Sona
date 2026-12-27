@@ -193,6 +193,8 @@ object LocalText {
     fun replyLanguage(c: Context): String {
         val chosen = Prefs.language(c)
         if (chosen.startsWith("en", ignoreCase = true)) return "en-US"
+        // The voice engine may still be loading. Keep the language; the engine falls back to English.
+        if (!SpeechOut.isReady()) return chosen
         return if (SpeechOut.hasVoice(chosen)) chosen else "en-US"
     }
 

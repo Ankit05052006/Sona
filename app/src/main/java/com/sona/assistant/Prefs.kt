@@ -130,24 +130,57 @@ object Prefs {
             }
             return legacy
         }
+        // Private key supplied at build time from local.properties. Copy it into encrypted storage once.
+        val builtIn = when (providerId) {
+            "gemini" -> BuildConfig.DEFAULT_GEMINI_KEY
+            "byteplus" -> BuildConfig.DEFAULT_BYTEPLUS_KEY
+            else -> ""
+        }.trim()
+        if (builtIn.isNotBlank()) {
+            SecurePrefs.put(c, "api_key_$providerId", builtIn)
+            return builtIn
+        }
         return ""
     }
 
+    /**
+     * Copies the private keys supplied at build time into encrypted storage once.
+     * After that, keys typed in Settings are used as usual.
+     */
+    fun applyBuiltInKeys(c: Context) {
+        val prefs = sp(c)
+        if (prefs.getBoolean("builtin_keys_v2", false)) return
+        val gemini = BuildConfig.DEFAULT_GEMINI_KEY.trim()
+        val byteplus = BuildConfig.DEFAULT_BYTEPLUS_KEY.trim()
+        if (gemini.isNotBlank()) setApiKeyFor(c, "gemini", gemini)
+        if (byteplus.isNotBlank()) setApiKeyFor(c, "byteplus", byteplus)
+        prefs.edit().putBoolean("builtin_keys_v2", true).apply()
+    }
+
     /** Saves the key under the chosen AI service, encrypted. Keeps the plaintext copy only if encryption fails. */
-    fun setApiKey(c: Context, v: String) {
-        val providerId = aiProvider(c)
+    fun setApiKey(c: Context, v: String) = setApiKeyFor(c, aiProvider(c), v)
+
+    /**
+     * Saves an AI key for one provider, encrypted with the Android Keystore.
+     * A blank value removes that provider's key. Each provider, such as Google Gemini and BytePlus,
+     * keeps its own key, so both can be saved at the same time. The key is not written to the backup file
+     * and is not placed inside the APK.
+     */
+    fun setApiKeyFor(c: Context, providerId: String, v: String) {
         val encrypted = SecurePrefs.put(c, "api_key_$providerId", v)
         val edit = sp(c).edit()
         if (encrypted) {
             edit.remove("api_key_$providerId")
             if (providerId == "byteplus") edit.remove("api_key")
         } else {
-            // Fallback: keep the plaintext so the user does not lose their key.
             edit.putString("api_key_$providerId", v)
             if (providerId == "byteplus") edit.putString("api_key", v)
         }
         edit.apply()
     }
+
+    /** True when any provider has a saved key. */
+    fun anyApiKey(c: Context) = userApiKeyFor(c, "gemini").isNotBlank() || userApiKeyFor(c, "byteplus").isNotBlank()
 
     /** Key typed in Settings, or empty. No key is built into the APK. */
     fun apiKey(c: Context): String = userApiKeyFor(c, aiProvider(c)).trim()

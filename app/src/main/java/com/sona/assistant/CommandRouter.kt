@@ -382,11 +382,7 @@ object CommandRouter {
                 if (command.arg.isBlank()) "Who should I call?" else Actions.call(c, command.arg, replyLang)
 
             CommandKind.ANSWER_CALL -> Actions.answerCall(c)
-            CommandKind.END_CALL -> {
-                val reply = Actions.endCall(c)
-                if (!raw.lowercase().contains("whatsapp") || reply == "Call ended.") reply
-                else "I tried to end the call. WhatsApp calls may not let Sona hang up. Use the red button in WhatsApp."
-            }
+            CommandKind.END_CALL -> Actions.endCall(c)
 
             CommandKind.CAMERA -> Actions.openCamera(c, CameraWords.parse(raw) ?: CameraMode.PHOTO)
             CommandKind.TORCH_ON -> Actions.torch(c, true)

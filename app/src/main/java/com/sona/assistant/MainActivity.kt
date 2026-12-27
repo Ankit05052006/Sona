@@ -202,6 +202,10 @@ class MainActivity : ComponentActivity() {
             Sona.onDeviceLocked()
         } else {
             startPendingListen()
+            // Android may stop the wake service in the background. Bring it back when Sona is open.
+            if (Prefs.wakeEnabled(this) && micGranted() && Sona.state.value == SonaState.IDLE) {
+                WakeService.start(this)
+            }
         }
     }
 

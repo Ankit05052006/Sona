@@ -33,7 +33,7 @@ object Permissions {
         Manifest.permission.CAMERA to "Only used if a camera command needs it. Opening the camera app needs no permission.",
         Manifest.permission.ACCESS_FINE_LOCATION to "Answers where am i from the phone's last known place.",
         Manifest.permission.CALL_PHONE to "Dials a contact after you say yes. Without it Sona opens the dialer.",
-        Manifest.permission.ANSWER_PHONE_CALLS to "Answers and ends calls after you say yes.",
+        Manifest.permission.ANSWER_PHONE_CALLS to "Ends a call when you say hang up and answers when you ask.",
         Manifest.permission.READ_PHONE_STATE to "Lets Sona know when a call is ringing or active.",
         Manifest.permission.READ_CONTACTS to "Finds the right contact for calls, WhatsApp and text messages.",
         Manifest.permission.READ_CALENDAR to "Reads your calendar for today, tomorrow or this week.",

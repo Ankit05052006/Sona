@@ -71,7 +71,8 @@ object LocalPlan {
         // Calls and messages confirm after the contact is chosen (see Actions.resolveContact).
         return when (cmd.kind) {
             CommandKind.ANSWER_CALL -> "Answer the call? Say yes or cancel."
-            CommandKind.END_CALL -> "End the call? Say yes or cancel."
+            // Hang up runs at once: the user already gave a clear command.
+            CommandKind.END_CALL -> null
             CommandKind.BLOCK ->
                 if (cmd.arg.isBlank()) null
                 else "Block calls that start with ${digits(cmd.arg)}? Say yes or cancel."

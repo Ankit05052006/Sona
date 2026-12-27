@@ -49,7 +49,8 @@ fun SettingsDialog(onClose: () -> Unit, onLargeTextChange: ((Boolean) -> Unit)? 
     var callerAnnounce by remember { mutableStateOf(Prefs.callerAnnounce(ctx)) }
     var simpleMode by remember { mutableStateOf(Prefs.simpleMode(ctx)) }
     var speechRate by remember { mutableStateOf(Prefs.speechRate(ctx)) }
-    var key by remember { mutableStateOf(Prefs.userApiKey(ctx)) }
+    var geminiKey by remember { mutableStateOf(Prefs.userApiKeyFor(ctx, "gemini")) }
+    var byteplusKey by remember { mutableStateOf(Prefs.userApiKeyFor(ctx, "byteplus")) }
     var rejectUnknown by remember { mutableStateOf(Prefs.rejectUnknown(ctx)) }
     var wake by remember { mutableStateOf(Prefs.wakeEnabled(ctx)) }
     var localOnly by remember { mutableStateOf(Prefs.localOnly(ctx)) }
@@ -84,7 +85,8 @@ fun SettingsDialog(onClose: () -> Unit, onLargeTextChange: ((Boolean) -> Unit)? 
         screenConsent = Prefs.screenAgentConsent(ctx)
         language = Prefs.language(ctx)
         provider = Prefs.aiProvider(ctx)
-        key = Prefs.userApiKeyFor(ctx, provider)
+        geminiKey = Prefs.userApiKeyFor(ctx, "gemini")
+        byteplusKey = Prefs.userApiKeyFor(ctx, "byteplus")
         model = Prefs.aiModel(ctx)
         server = Prefs.serverUrl(ctx)
         offlineSpeech = Prefs.preferOfflineSpeech(ctx)
@@ -157,7 +159,8 @@ fun SettingsDialog(onClose: () -> Unit, onLargeTextChange: ((Boolean) -> Unit)? 
         Prefs.setSpeechRate(ctx, speechRate)
         Prefs.setPreferOfflineSpeech(ctx, offlineSpeech)
         Prefs.setAiProvider(ctx, provider)
-        Prefs.setApiKey(ctx, key.trim())
+        Prefs.setApiKeyFor(ctx, "gemini", geminiKey.trim())
+        Prefs.setApiKeyFor(ctx, "byteplus", byteplusKey.trim())
         Prefs.setRejectUnknown(ctx, rejectUnknown)
         Prefs.setWakeEnabled(ctx, wake)
         Prefs.setLocalOnly(ctx, localOnly)
@@ -250,8 +253,6 @@ fun SettingsDialog(onClose: () -> Unit, onLargeTextChange: ((Boolean) -> Unit)? 
                                 onClick = {
                                     if (item.id != provider) {
                                         provider = item.id
-                                        // Each service keeps its own key. Show the key saved for this one.
-                                        key = Prefs.userApiKeyFor(ctx, item.id)
                                         model = ""
                                     }
                                     providerOpen = false
@@ -264,14 +265,29 @@ fun SettingsDialog(onClose: () -> Unit, onLargeTextChange: ((Boolean) -> Unit)? 
                 Spacer(Modifier.height(10.dp))
 
                 OutlinedTextField(
-                    value = key,
-                    onValueChange = { key = it },
-                    label = { Text("Model key") },
+                    value = geminiKey,
+                    onValueChange = { geminiKey = it },
+                    label = { Text("Google Gemini key") },
                     placeholder = {
-                        Text(if (key.isNotBlank()) "Key is set" else "Not set. Paste your key here")
+                        Text(if (geminiKey.isNotBlank()) "Key is set" else "Not set. Paste your Gemini key here")
                     },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = byteplusKey,
+                    onValueChange = { byteplusKey = it },
+                    label = { Text("BytePlus key") },
+                    placeholder = {
+                        Text(if (byteplusKey.isNotBlank()) "Key is set" else "Not set. Paste your BytePlus key here")
+                    },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Text(
+                    "Keys are stored encrypted with the Android Keystore. They are never saved to the backup file or inside the APK.",
+                    color = Color(0xFF8FB3B8), fontSize = 11.sp
                 )
                 Spacer(Modifier.height(10.dp))
 
@@ -403,10 +419,10 @@ fun SettingsDialog(onClose: () -> Unit, onLargeTextChange: ((Boolean) -> Unit)? 
                 if (BuildConfig.SCREEN_CONTROL) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("Screen control (direct build)", color = Mist, fontSize = 14.sp)
+                            Text("Screen control and call hang up", color = Mist, fontSize = 14.sp)
                             Text(
-                                "Optional accessibility agent. Off by default. It asks yes or cancel before each action, " +
-                                    "shows a Stop notice while acting, keeps a local action log, and never acts on " +
+                                "Optional accessibility agent. Off by default. It taps the End call button when Android blocks a normal hang up. " +
+                                    "It asks yes or cancel before each other action, shows a Stop notice while acting, keeps a local action log, and never acts on " +
                                     "banking, payment, password or OTP screens.",
                                 color = Color(0xFF8FB3B8),
                                 fontSize = 11.sp

@@ -62,7 +62,7 @@ object Report {
         lines.appendLine("  custom routines: " + Prefs.customRoutines(c).joinToString(", ").ifBlank { "none" })
         lines.appendLine()
         lines.appendLine("build")
-        lines.appendLine("  edition: " + (if (BuildConfig.SCREEN_CONTROL) "direct" else "play"))
+        lines.appendLine("  edition: " + BuildConfig.FLAVOR)
         lines.appendLine("  screen control consent: " + Prefs.screenAgentConsent(c))
         lines.appendLine("  action log lines: " + ActionLog.decode(Prefs.screenLog(c)).size)
         lines.appendLine()

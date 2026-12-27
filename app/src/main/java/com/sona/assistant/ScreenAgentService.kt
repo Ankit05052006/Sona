@@ -106,6 +106,13 @@ class ScreenAgentService : AccessibilityService() {
             val service = instance ?: return "Turn on Sona screen control in Accessibility settings first."
             return service.act(raw)
         }
+
+        /** Taps the red End call button on the call screen. Null when it is not there. */
+        @JvmStatic
+        fun hangUpCall(c: Context): String? {
+            val service = instance ?: return null
+            return service.tapEndCall()
+        }
     }
 
     private fun act(raw: String): String {
@@ -156,6 +163,55 @@ class ScreenAgentService : AccessibilityService() {
             result != "I could not find that button." && !result.startsWith("I could not")
         )
         return result
+    }
+
+    /** Finds the End call button on the phone or WhatsApp call screen and taps it. */
+    private fun tapEndCall(): String? {
+        if (acting) return null
+        val roots = ArrayList<AccessibilityNodeInfo>()
+        rootInActiveWindow?.let { roots.add(it) }
+        try {
+            for (w in windows) {
+                val root = w.root ?: continue
+                if (roots.none { it == root }) roots.add(root)
+            }
+        } catch (_: Exception) {
+        }
+        val nodes = ArrayList<AccessibilityNodeInfo>()
+        val screenText = StringBuilder()
+        for (root in roots) {
+            val pkg = root.packageName?.toString().orEmpty()
+            // Skip Sona, the status bar, and banking apps. The call app must own the button.
+            if (pkg.isBlank() || pkg == packageName || pkg == "com.android.systemui") continue
+            if (ScreenGuard.isForbiddenPackage(pkg)) continue
+            val part = ArrayList<AccessibilityNodeInfo>()
+            collectNodes(root, part)
+            for (node in part) {
+                screenText.append(node.text?.toString().orEmpty()).append(' ')
+                    .append(node.contentDescription?.toString().orEmpty()).append(' ')
+            }
+            nodes.addAll(part)
+        }
+        if (nodes.isEmpty()) return null
+        // Never tap End on an emergency call screen.
+        if (EndCallMatch.isEmergency(screenText.toString())) return null
+        val labels = nodes.map { node ->
+            node.text?.toString().orEmpty() + " " + node.contentDescription?.toString().orEmpty()
+        }
+        val ids = nodes.map { it.viewIdResourceName.orEmpty() }
+        val index = EndCallMatch.bestIndex(labels, ids) ?: return null
+        var target: AccessibilityNodeInfo? = nodes[index]
+        var guard = 0
+        while (target != null && !target.isClickable && guard < 8) {
+            target = target.parent
+            guard++
+        }
+        if (target == null) return null
+        return try {
+            if (target.performAction(AccessibilityNodeInfo.ACTION_CLICK)) "Call ended." else null
+        } catch (_: Exception) {
+            null
+        }
     }
 
     private fun tapLabel(nodes: List<AccessibilityNodeInfo>, label: String): String {

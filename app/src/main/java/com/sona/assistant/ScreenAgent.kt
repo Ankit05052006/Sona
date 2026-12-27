@@ -4,8 +4,8 @@ import android.content.Context
 import android.util.Log
 
 /**
- * The bridge to the optional screen agent. The agent service exists only in the
- * direct build flavor, so the play build cannot use it at all.
+ * The bridge to the optional screen agent. Both builds include the service, but it
+ * works only after the user turns on Screen control and allows it in Accessibility settings.
  */
 object ScreenAgent {
     private const val TAG = "SonaScreenAgent"
@@ -27,6 +27,23 @@ object ScreenAgent {
         } catch (e: Exception) {
             Log.w(TAG, "screen command failed", e)
             "I could not control the screen."
+        }
+    }
+
+    /**
+     * Taps the End call button on the screen. Works in both builds, and only when the user
+     * turned on Screen control. Returns null when the screen route is not available.
+     */
+    fun hangUpCall(c: Context): String? {
+        if (!BuildConfig.SCREEN_CONTROL) return null
+        if (!Prefs.screenAgentConsent(c)) return null
+        val cls = serviceClass() ?: return null
+        return try {
+            val method = cls.getMethod("hangUpCall", Context::class.java)
+            method.invoke(null, c) as? String
+        } catch (e: Exception) {
+            Log.w(TAG, "screen hang up failed", e)
+            null
         }
     }
 

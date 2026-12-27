@@ -159,8 +159,8 @@ private fun DashboardScreen(onClose: () -> Unit) {
         )
         if (BuildConfig.SCREEN_CONTROL) {
             SpecialRow(
-                label = "Screen control (this build only)",
-                why = "Turn it on in Settings, then allow Sona here. Shows a Stop notice while acting. Never acts on banking, payment, password or OTP screens.",
+                label = "Screen control and call hang up",
+                why = "Turn it on in Settings, then allow Sona here. It taps the End call button when Android blocks a normal hang up. Shows a Stop notice while acting. Never acts on banking, payment, password or OTP screens.",
                 on = Permissions.accessibilityServiceEnabled(ctx),
                 button = "Open",
                 onClick = { Permissions.openAccessibilitySettings(ctx) }

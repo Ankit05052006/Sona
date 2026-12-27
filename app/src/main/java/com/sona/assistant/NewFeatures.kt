@@ -28,7 +28,13 @@ object AiErrorText {
                 t.contains("api key not valid") || t.contains("unauthorized") ||
                 t.contains("permission denied") ->
                 "The model key did not work. Check the key and AI service in Settings."
-            t.contains("404") || t.contains("model not found") || t.contains("not found for api version") ->
+            t.contains("not activated") || t.contains("activate the model") ||
+                t.contains("modelnotopen") || t.contains("model not open") ->
+                "The BytePlus account has not turned on this model. Turn it on in the BytePlus ModelArk console, " +
+                    "or use Google Gemini in Settings."
+            t.contains("404") || t.contains("model not found") || t.contains("not found for api version") ||
+                t.contains("does not exist") || t.contains("invalid model") ||
+                t.contains("invalid name") ->
                 "The model name is not right. Check the model name in Settings."
             t.contains("unknownhost") || t.contains("unable to resolve host") ||
                 t.contains("no address associated") || t.contains("failed to connect") ||

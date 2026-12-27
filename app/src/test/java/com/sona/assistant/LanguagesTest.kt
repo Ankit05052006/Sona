@@ -47,14 +47,14 @@ class AiProvidersTest {
             "https://generativelanguage.googleapis.com/v1beta/openai",
             AiProviders.byId("gemini").baseUrl
         )
-        assertEquals("gemini-3.8-flash", AiProviders.byId("gemini").defaultModel)
+        assertEquals("gemini-3.5-flash-lite", AiProviders.byId("gemini").defaultModel)
     }
 
     @Test
     fun modelFallsBackToProviderDefault() {
         assertEquals(BuildConfig.ARK_MODEL, AiProviders.modelFor("byteplus", ""))
         assertEquals("my-model", AiProviders.modelFor("byteplus", "my-model"))
-        assertEquals("gemini-3.8-flash", AiProviders.modelFor("gemini", ""))
+        assertEquals("gemini-3.5-flash-lite", AiProviders.modelFor("gemini", ""))
         assertEquals("gemini-4-hydrogen", AiProviders.modelFor("gemini", "gemini-4-hydrogen"))
         assertEquals("gemini", AiProviders.byId("missing").id)
         assertEquals("gemini", AiProviders.byId("groq").id)
@@ -79,5 +79,22 @@ class AiProvidersTest {
     @Test
     fun bytePlusModelComesFromBuildConfig() {
         assertEquals(BuildConfig.ARK_MODEL, AiProviders.byId("byteplus").defaultModel)
+    }
+
+    @Test
+    fun fallbackModelsForGeminiAndBytePlus() {
+        val geminiFallback = AiProviders.modelsFor("gemini", "")
+        assertEquals("gemini-3.5-flash-lite", geminiFallback.first())
+        assertTrue(geminiFallback.contains("gemini-3.6-flash"))
+        assertTrue(geminiFallback.contains("gemini-3.1-flash-lite"))
+        assertTrue(geminiFallback.contains("gemini-flash-lite-latest"))
+        val byteplusFallback = AiProviders.modelsFor("byteplus", "")
+        assertEquals(BuildConfig.ARK_MODEL, byteplusFallback.first())
+        assertTrue(byteplusFallback.contains("seed-2-0-lite-260428"))
+        assertTrue(byteplusFallback.contains("seed-2-0-mini-260428"))
+        // A saved model is tried first, then the fallback list.
+        val saved = AiProviders.modelsFor("gemini", "my-model")
+        assertEquals("my-model", saved.first())
+        assertTrue(saved.contains("gemini-3.6-flash"))
     }
 }

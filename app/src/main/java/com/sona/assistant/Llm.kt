@@ -44,16 +44,22 @@ object Llm {
         "search <words> on youtube", "block <number>", "none"
     )
 
-    /** Returns the answer from the model. If there is no model key, it returns the fallback string. */
+    enum class Provider(val baseUrl: String) {
+        GEMINI("https://generativelanguage.googleapis.com"),
+        BYTEPLUS("https://ark.ap-southeast.bytepluses.com/api/v3")
+    }
+
+    private fun providerId(isGemini: Boolean): String = if (isGemini) "gemini" else "byteplus"
+
     suspend fun ask(c: Context, question: String, language: String? = null): String {
         return when (val turn = turn(c, question, language, withTools = false)) {
             is ModelTurn.Answer -> turn.text
             is ModelTurn.Calls -> turn.content.ifBlank { "I did not get an answer." }
             is ModelTurn.Problem -> turn.message
+            else -> ""
         }
     }
 
-    /** One model call with its own system prompt. Used by translation. */
     suspend fun askWithPrompt(
         c: Context,
         system: String,
@@ -63,7 +69,7 @@ object Llm {
         if (Prefs.localOnly(c)) {
             return@withContext "Local-only mode is on, so I cannot use the AI. Turn it off in Settings."
         }
-        if (Prefs.apiKey(c).isBlank() && Prefs.serverUrl(c).isBlank()) {
+        if (!Prefs.anyApiKey(c) && Prefs.serverUrl(c).isBlank()) {
             return@withContext "Add a model key in Settings to translate."
         }
         try {
@@ -81,8 +87,6 @@ object Llm {
         }
     }
 
-    /** One model call. With [withTools] the request offers Sona's tool list too.
-     *  [onSentence] gets each finished sentence as it streams in, for early speech. */
     suspend fun turn(
         c: Context,
         question: String,
@@ -96,7 +100,7 @@ object Llm {
                     "or use device commands, maths, converter, jokes, reminders, notes, or facts."
             )
         }
-        if (Prefs.apiKey(c).isBlank() && Prefs.serverUrl(c).isBlank()) {
+        if (!Prefs.anyApiKey(c) && Prefs.serverUrl(c).isBlank()) {
             return@withContext ModelTurn.Problem("Add a model key in Settings to answer questions.")
         }
         try {
@@ -130,12 +134,14 @@ object Llm {
         }
     }
 
+
+
     /** Second try at understanding. Asks the model to map the sentence to one command.
-     * Null when there is no key, or the model says "none".
+     * Null when there is no key, or the model says "none"
      */
     suspend fun pickCommand(c: Context, question: String): String? = withContext(Dispatchers.IO) {
         if (Prefs.localOnly(c)) return@withContext null
-        if (Prefs.apiKey(c).isBlank() && Prefs.serverUrl(c).isBlank()) return@withContext null
+        if (!Prefs.anyApiKey(c) && Prefs.serverUrl(c).isBlank()) return@withContext null
         try {
             val reply = request(
                 c,
@@ -153,7 +159,7 @@ object Llm {
     /** Result line for the self-test screen. Never throws. */
     suspend fun probe(c: Context): String = withContext(Dispatchers.IO) {
         val viaServer = Prefs.serverUrl(c).isNotBlank()
-        if (Prefs.apiKey(c).isBlank() && !viaServer) return@withContext "No model key set. Add it in Settings."
+        if (!Prefs.anyApiKey(c) && !viaServer) return@withContext "No model key set. Add it in Settings."
         try {
             val reply = request(c, "You are a test. Answer with one short word.", "Say the word ready.", 20)
             val path = if (viaServer) "Server" else AiProviders.byId(Prefs.aiProvider(c)).label
@@ -185,33 +191,150 @@ object Llm {
             return reply
         }
         val preferred = AiProviders.byId(Prefs.aiProvider(c))
-        val order = ProviderFailover.order(preferred.id, AiProviders.all.map { it.id })
+        val allIds = AiProviders.all.map { it.id }
+        var order = ProviderFailover.order(preferred.id, allIds)
+        if (order.none { Prefs.userApiKeyFor(c, it).isNotBlank() }) {
+            // The preferred service may be marked down. Try it again when no other service has a key.
+            order = if (Prefs.userApiKeyFor(c, preferred.id).isNotBlank()) listOf(preferred.id) else allIds
+        }
         var lastError: Exception? = null
+        // After speech starts, failover would repeat words to the user. Stop on the first error.
+        var spoke = false
+        val deltaOut: ((String) -> Unit)? =
+            if (onDelta == null) null else { part -> spoke = true; onDelta(part) }
         for (providerId in order) {
             val provider = AiProviders.byId(providerId)
-            // No key is built into the APK. A shared key lives on the licence server.
             val key = Prefs.userApiKeyFor(c, providerId).trim()
             if (key.isBlank()) continue
-            val model = AiProviders.modelFor(provider.id, if (providerId == preferred.id) Prefs.aiModel(c) else "")
-            try {
-                val reply = if (onDelta != null) {
-                    askVendorStream(key, provider.baseUrl, model, system, user, maxTokens, tools, onDelta)
-                } else {
-                    askVendor(key, provider.baseUrl, model, system, user, maxTokens, tools)
+            val savedModel = if (providerId == preferred.id) Prefs.aiModel(c) else ""
+            val models = AiProviders.modelsFor(provider.id, savedModel)
+            val tried = LinkedHashSet<String>()
+            var sawModelError = false
+            // Try the saved model first, then the known fallback models.
+            for (tryModel in models) {
+                tried.add(tryModel)
+                try {
+                    val reply = askModel(
+                        key, provider.baseUrl, tryModel, system, user, maxTokens, tools, deltaOut
+                    )
+                    ProviderFailover.markUp(providerId)
+                    Prefs.bumpAiCalls(c)
+                    return reply
+                } catch (e: Exception) {
+                    lastError = e
+                    if (spoke) throw e
+                    val message = e.message ?: "unknown"
+                    if (ProviderFailover.isModelError(message)) sawModelError = true
+                    if (ProviderFailover.isFailoverError(message) || ProviderFailover.isModelError(message)) continue
+                    // A key or request problem for this service. Try the other service when it has a key.
+                    break
                 }
-                ProviderFailover.markUp(providerId)
-                Prefs.bumpAiCalls(c)
-                return reply
-            } catch (e: Exception) {
-                lastError = e
-                val message = e.message ?: "unknown"
-                if (ProviderFailover.isFailoverError(message)) {
-                    ProviderFailover.markDown(providerId)
-                    continue
-                } else throw e
             }
+            // Only a wrong model name justifies asking the service for its model list.
+            if (sawModelError) {
+                val extra = discoverModels(key, provider.baseUrl).filter { it !in tried }.take(3)
+                for (tryModel in extra) {
+                    tried.add(tryModel)
+                    try {
+                        val reply = askModel(
+                            key, provider.baseUrl, tryModel, system, user, maxTokens, tools, deltaOut
+                        )
+                        ProviderFailover.markUp(providerId)
+                        Prefs.bumpAiCalls(c)
+                        return reply
+                    } catch (e: Exception) {
+                        lastError = e
+                        if (spoke) throw e
+                        val message = e.message ?: "unknown"
+                        if (ProviderFailover.isFailoverError(message) || ProviderFailover.isModelError(message)) continue
+                        break
+                    }
+                }
+            }
+            ProviderFailover.markDown(providerId, 60_000L)
         }
         throw lastError ?: IllegalStateException("No AI provider is available.")
+    }
+
+    /** One model request, streaming when a sentence callback is given. */
+    private fun askModel(
+        key: String,
+        baseUrl: String,
+        model: String,
+        system: String,
+        user: String,
+        maxTokens: Int,
+        tools: String?,
+        onDelta: ((String) -> Unit)?
+    ): ModelReply =
+        if (onDelta != null) {
+            askVendorStream(key, baseUrl, model, system, user, maxTokens, tools, onDelta)
+        } else {
+            askVendor(key, baseUrl, model, system, user, maxTokens, tools)
+        }
+
+    /** Asks the OpenAI-compatible /models route for model names this key can use. Never throws. */
+    private fun discoverModels(key: String, baseUrl: String): List<String> {
+        return try {
+            val address = baseUrl.trimEnd('/') + "/models"
+            val conn = (URL(address).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 8000
+                readTimeout = 10000
+                setRequestProperty("Authorization", "Bearer $key")
+            }
+            val code = conn.responseCode
+            val raw = if (code in 200..299) {
+                conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            } else {
+                conn.errorStream?.close()
+                ""
+            }
+            conn.disconnect()
+            if (raw.isBlank()) return emptyList()
+            val data = JSONObject(raw).optJSONArray("data") ?: return emptyList()
+            val ids = ArrayList<String>()
+            for (i in 0 until data.length()) {
+                val item = data.optJSONObject(i) ?: continue
+                // Gemini lists names as "models/gemini-...". Send the bare name.
+                val id = item.optString("id").trim().removePrefix("models/")
+                if (id.isBlank()) continue
+                // BytePlus lists only chat models as usable for chat.
+                val supported = item.optJSONObject("api_supported")
+                if (supported != null && !supported.optBoolean("chat/completions", false)) continue
+                val low = id.lowercase()
+                if (low.contains("embed") || low.contains("tts") || low.contains("image") ||
+                    low.contains("audio") || low.contains("live") || low.contains("vision") ||
+                    low.contains("veo") || low.contains("nano") || low.contains("realtime") ||
+                    low.contains("whisper") || low.contains("transcribe") || low.contains("lyria") ||
+                    low.contains("gemma")
+                ) continue
+                if (id !in ids) ids.add(id)
+            }
+            // Fast chat models first.
+            ids.sortedBy { id ->
+                val low = id.lowercase()
+                when {
+                    low.contains("flash-lite") || low.contains("lite") -> 0
+                    low.contains("flash") || low.contains("turbo") -> 1
+                    low.contains("pro") -> 3
+                    else -> 2
+                }
+            }.take(4)
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    /** Gemini uses reasoning_effort. BytePlus uses its own thinking flag. Never send one to the other. */
+    private fun JSONObject.addProviderExtras(baseUrl: String) {
+        val url = baseUrl.lowercase()
+        when {
+            url.contains("byteplus") ->
+                put("thinking", JSONObject().put("type", "disabled"))
+            url.contains("googleapis.com") || url.contains("generativelanguage") ->
+                put("reasoning_effort", "low")
+        }
     }
 
     /** The small licence server holds the real key, checks the licence and limits the rate. */
@@ -225,7 +348,6 @@ object Llm {
     ): ModelReply {
         val license = Install.id(c)
         val body = JSONObject().apply {
-            // Only the random licence id is sent. Sona no longer sends the Android device id.
             put("license", license)
             put("version", BuildConfig.VERSION_CODE)
             put("max_tokens", maxTokens)
@@ -244,7 +366,7 @@ object Llm {
             val message = e.message.orEmpty()
             if (message.startsWith("Error 403") || message.startsWith("Error 401")) onRefused?.invoke()
             if (message.startsWith("Error 426")) {
-                val text = Regex("\\\"error\\\":\\s*\\\"([^\"]+)\\\"").find(message)?.groupValues?.get(1) ?: "Please update Sona."
+                val text = Regex("\"error\":\\s*\"([^\"]+)\"").find(message)?.groupValues?.get(1) ?: "Please update Sona."
                 throw UpdateNeeded(text)
             }
             throw e
@@ -270,6 +392,7 @@ object Llm {
             put("model", model)
             put("max_tokens", maxTokens)
             put("temperature", 0.6)
+            addProviderExtras(baseUrl)
             put("messages", JSONArray()
                 .put(JSONObject().put("role", "system").put("content", system))
                 .put(JSONObject().put("role", "user").put("content", user))
@@ -305,6 +428,7 @@ object Llm {
             put("model", model)
             put("max_tokens", maxTokens)
             put("temperature", 0.6)
+            addProviderExtras(baseUrl)
             put("stream", true)
             put("messages", JSONArray()
                 .put(JSONObject().put("role", "system").put("content", system))
@@ -330,12 +454,12 @@ object Llm {
             val code = conn.responseCode
             val stream = if (code in 200..299) conn.inputStream else conn.errorStream
             if (code !in 200..299) {
-                val raw = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                val raw = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
                 val detail = raw.replace(Regex("\\s+"), " ").take(120)
                 throw IllegalStateException("Error $code. $detail")
             }
             val assembler = StreamAssembler()
-            stream?.bufferedReader()?.use { reader ->
+            stream?.bufferedReader(Charsets.UTF_8)?.use { reader ->
                 var line = reader.readLine()
                 while (line != null) {
                     val data = SseParser.dataPayload(line)
@@ -380,7 +504,6 @@ object Llm {
         }
     }
 
-    /** Reads OpenAI-style tool calls from a model reply. */
     private fun parseToolCalls(array: JSONArray?): List<RawToolCall> {
         if (array == null) return emptyList()
         val out = ArrayList<RawToolCall>()
@@ -411,7 +534,7 @@ object Llm {
         conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
         val code = conn.responseCode
         val stream = if (code in 200..299) conn.inputStream else conn.errorStream
-        val raw = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+        val raw = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
         conn.disconnect()
         if (code !in 200..299) {
             val detail = raw.replace(Regex("\\s+"), " ").take(120)
@@ -445,7 +568,7 @@ object Llm {
 
     /** Speech reads better without markdown and very long replies. */
     private fun trimForSpeech(text: String): String {
-        val clean = text.replace(Regex("[*_#`>]"), "").replace("\n", " ").trim()
+        val clean = text.replace(Regex("[_#`\n]"), " ").replace("[_#`]","").replace("\n", " ").trim()
         return if (clean.length <= 400) clean else clean.take(400).substringBeforeLast(' ') + "."
     }
 }

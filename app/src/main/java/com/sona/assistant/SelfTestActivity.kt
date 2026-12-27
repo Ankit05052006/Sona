@@ -100,7 +100,9 @@ private fun SelfTestScreen(onClose: () -> Unit) {
     val speechIn = remember(refresh) { SpeechRecognizer.isRecognitionAvailable(ctx) }
     val screeningRole = remember(refresh) { Permissions.screeningRoleHeld(ctx) }
     val assistantRole = remember(refresh) { Permissions.assistantRoleHeld(ctx) }
-    val keySet = remember(refresh) { Prefs.apiKey(ctx).isNotBlank() }
+    val keySet = remember(refresh) { Prefs.anyApiKey(ctx) }
+    val geminiKeySet = remember(refresh) { Prefs.userApiKeyFor(ctx, "gemini").isNotBlank() }
+    val byteplusKeySet = remember(refresh) { Prefs.userApiKeyFor(ctx, "byteplus").isNotBlank() }
     val providerId = remember(refresh) { Prefs.aiProvider(ctx) }
     val providerLabel = remember(refresh) { AiProviders.byId(providerId).label }
     val modelName = remember(refresh) { AiProviders.modelFor(providerId, Prefs.aiModel(ctx)) }
@@ -166,7 +168,8 @@ private fun SelfTestScreen(onClose: () -> Unit) {
 
         Section("Brain")
         CheckRow(Check("AI service", providerLabel, null))
-        CheckRow(Check("Model key", if (keySet) "Set" else "Not set", if (keySet) null else false))
+        CheckRow(Check("Gemini key", if (geminiKeySet) "Set" else "Not set", if (geminiKeySet) null else false))
+        CheckRow(Check("BytePlus key", if (byteplusKeySet) "Set" else "Not set", if (byteplusKeySet) null else false))
         CheckRow(Check("Questions sent this week", Prefs.aiCallsThisWeek(ctx).toString(), null))
         CheckRow(Check("Local-only mode", if (Prefs.localOnly(ctx)) "On" else "Off", null))
         Button(
@@ -248,7 +251,7 @@ private fun SelfTestScreen(onClose: () -> Unit) {
             )
         )
         CheckRow(Check("Android version", Build.VERSION.RELEASE, null))
-        CheckRow(Check("Edition", if (BuildConfig.SCREEN_CONTROL) "Direct (screen control build)" else "Play", null))
+        CheckRow(Check("Edition", if (BuildConfig.FLAVOR == "direct") "Direct" else "Play", null))
 
         Section("Build")
         CheckRow(Check("Model", modelName, null))
