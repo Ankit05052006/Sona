@@ -29,6 +29,10 @@ object Sona {
     private val _heard = MutableStateFlow("")
     val heard: StateFlow<String> = _heard
 
+    /** Last speech or request error. Shown on the lock screen, where chat is hidden. */
+    private val _notice = MutableStateFlow("")
+    val notice: StateFlow<String> = _notice
+
     /** True when the licence server says this phone is not licensed. */
     private val _licenceRefused = MutableStateFlow(false)
     val licenceRefused: StateFlow<Boolean> = _licenceRefused
@@ -87,11 +91,10 @@ object Sona {
         val text = input.trim()
         val c = context ?: return
         if (text.isEmpty()) return
-        // Never handle private data while the phone is locked with a secure lock.
-        if (LockPrivacy.isSecureLocked(c)) return
         FindPhone.stop()
         WakeService.instance?.pauseLoop()
         _heard.value = ""
+        _notice.value = ""
         push(Line(false, text))
         // Expand follow-ups ("call him") from EARLIER turns, before this text is saved.
         // Follow-up memory is short: only recent turns count.
@@ -138,7 +141,7 @@ object Sona {
                 }
             } catch (e: Exception) {
                 Log.w(TAG, "pipeline failed", e)
-                "Something went wrong."
+                FaultText.actionFailed("finish your request", e)
             }
             push(Line(true, reply))
             MemoryStore.append(c, MemoryTurn(true, reply))
@@ -148,7 +151,7 @@ object Sona {
 
     /** Model call that speaks the first sentence as soon as it arrives. */
     private suspend fun askModelEarly(c: Context, question: String, lang: String): Pair<String, Boolean> {
-        val canSpeak = Prefs.voiceOn(c) && !LockPrivacy.isSecureLocked(c)
+        val canSpeak = Prefs.voiceOn(c)
         val streamed = java.util.concurrent.atomic.AtomicBoolean(false)
         if (canSpeak) SpeechOut.beginStream(lang)
         val result = try {
@@ -195,8 +198,7 @@ object Sona {
             }
             return
         }
-        // Do not speak the reply while the phone is locked with a secure lock.
-        if (!Prefs.voiceOn(c) || LockPrivacy.isSecureLocked(c)) {
+        if (!Prefs.voiceOn(c)) {
             idleAndWake()
             return
         }
@@ -220,37 +222,11 @@ object Sona {
 
     /** The user interrupted Sona while it spoke. Stop the voice and listen to the new command. */
     fun bargeIn() {
-        val c = context ?: return
-        if (LockPrivacy.isSecureLocked(c)) return
         if (_state.value == SonaState.SPEAKING) startListening()
-    }
-
-    /** The screen turned off with a secure lock. Stop listening and speaking at once. */
-    fun onDeviceLocked() {
-        val c = context ?: return
-        if (!LockPrivacy.isSecureLocked(c)) return
-        PendingConfirm.clear()
-        PendingCall.clear()
-        PendingReminder.clear()
-        speechIn?.stop()
-        if (_state.value == SonaState.LISTENING || _state.value == SonaState.SPEAKING) {
-            _state.value = SonaState.IDLE
-        }
-        SpeechOut.stop()
-        FindPhone.stop()
-        try {
-            SonaService.stop(c)
-        } catch (e: Exception) {
-            Log.w(TAG, "service stop failed", e)
-        }
-        // Keep "Hey Sona" on when the user turned it on. The wake word only opens the lock card.
-        if (Prefs.wakeEnabled(c)) WakeService.instance?.resumeLoop() else WakeService.instance?.pauseLoop()
     }
 
     fun startListening() {
         val c = context ?: return
-        // No microphone while the phone is locked with a secure lock.
-        if (LockPrivacy.isSecureLocked(c)) return
         FindPhone.stop()
         WakeService.instance?.pauseLoop()
         SpeechOut.stop()
@@ -264,11 +240,13 @@ object Sona {
                 },
                 onError = { message ->
                     stopListening()
+                    _notice.value = message
                     push(Line(true, message))
                 }
             )
         }
         _heard.value = ""
+        _notice.value = ""
         _state.value = SonaState.LISTENING
         try {
             SonaService.start(c)

@@ -47,7 +47,7 @@ object MoreActions {
         val from = ask.from.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
         val to = ask.to.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
         val events = ArrayList<CalendarEvent>()
-        var failed = false
+        var failure: String? = null
         try {
             c.contentResolver.query(
                 CalendarContract.Events.CONTENT_URI,
@@ -67,9 +67,9 @@ object MoreActions {
             }
         } catch (e: Exception) {
             Log.w(TAG, "calendar read failed", e)
-            failed = true
+            failure = FaultText.cause(e)
         }
-        if (failed) return "I could not read the calendar on this phone."
+        if (failure != null) return "I could not read the calendar on this phone. Reason: " + failure
         return CalendarPlan.formatList(events, ask.label)
     }
 
@@ -95,7 +95,7 @@ object MoreActions {
             }
         } catch (e: Exception) {
             Log.w(TAG, "media key failed", e)
-            "I could not control the music."
+            FaultText.actionFailed("control the music", e)
         }
     }
 
@@ -150,7 +150,7 @@ object MoreActions {
             }
         } catch (e: Exception) {
             Log.w(TAG, "brightness failed", e)
-            "I could not change the brightness."
+            FaultText.actionFailed("change the brightness", e)
         }
     }
 
@@ -176,7 +176,7 @@ object MoreActions {
             }
         } catch (e: Exception) {
             Log.w(TAG, "web answer failed", e)
-            return@withContext "I could not reach the web. Check your internet connection."
+            return@withContext "I could not reach the web. Reason: " + FaultText.cause(e)
         }
         val result = WebAnswer.parseJson(raw)
         if (result == null) {

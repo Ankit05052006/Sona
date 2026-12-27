@@ -100,25 +100,16 @@ class MainActivity : ComponentActivity() {
     private var locked by mutableStateOf(false)
     /** True when the user turned on the Large text setting. */
     private var largeText by mutableStateOf(false)
-    /** True when the assistant was opened on a locked phone, so listening starts after unlock. */
-    private var pendingListen = false
     private var lockReceiverRegistered = false
 
     private val lockReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             when (intent.action) {
                 Intent.ACTION_SCREEN_OFF -> {
-                    if (LockPrivacy.isSecureLocked(this@MainActivity)) {
-                        locked = true
-                        pendingListen = false
-                        Sona.onDeviceLocked()
-                    }
+                    locked = LockPrivacy.isSecureLocked(this@MainActivity)
                 }
                 Intent.ACTION_USER_PRESENT -> {
-                    if (!LockPrivacy.isSecureLocked(this@MainActivity)) {
-                        locked = false
-                        startPendingListen()
-                    }
+                    locked = LockPrivacy.isSecureLocked(this@MainActivity)
                 }
             }
         }
@@ -196,16 +187,10 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         AppForeground.setVisible(true)
         WakeService.instance?.onUiShown()
-        val nowLocked = LockPrivacy.isSecureLocked(this)
-        locked = nowLocked
-        if (nowLocked) {
-            Sona.onDeviceLocked()
-        } else {
-            startPendingListen()
-            // Android may stop the wake service in the background. Bring it back when Sona is open.
-            if (Prefs.wakeEnabled(this) && micGranted() && Sona.state.value == SonaState.IDLE) {
-                WakeService.start(this)
-            }
+        locked = LockPrivacy.isSecureLocked(this)
+        // Android may stop the wake service in the background. Bring it back when Sona is open.
+        if (Prefs.wakeEnabled(this) && micGranted() && Sona.state.value == SonaState.IDLE) {
+            WakeService.start(this)
         }
     }
 
@@ -238,16 +223,9 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Starts listening after unlock when the assistant was opened on a locked phone. */
-    private fun startPendingListen() {
-        if (!pendingListen) return
-        pendingListen = false
-        if (micGranted() && Sona.state.value == SonaState.IDLE) Sona.startListening()
-    }
-
     /**
      * Handles a wake word open or a default-assistant launch.
-     * Shows over the lock screen, and listens now or after unlock when the phone is secure.
+     * Shows over the lock screen and listens at once, like Siri on a locked iPhone.
      */
     private fun handleLaunchIntent(intent: Intent?) {
         if (intent == null) return
@@ -258,10 +236,7 @@ class MainActivity : ComponentActivity() {
         showOverLock()
         // A wake word open already starts listening in WakeService.wake().
         if (wake) return
-        if (LockPrivacy.isSecureLocked(this)) {
-            // Wait for unlock. Do not listen or show private data while locked.
-            pendingListen = true
-        } else if (micGranted()) {
+        if (micGranted()) {
             when (Sona.state.value) {
                 SonaState.IDLE -> Sona.startListening()
                 // Speaking: the assistant button stops the voice and listens (barge-in).
@@ -293,7 +268,6 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun onTalkPressed() {
-        if (locked) return
         if (!micGranted()) {
             if (!Prefs.micNoticeShown(this) && !Prefs.onboardingSeen(this)) {
                 onboarding = true
@@ -324,6 +298,7 @@ private fun SonaScreen(
     val state by Sona.state.collectAsState()
     val lines by Sona.lines.collectAsState()
     val heard by Sona.heard.collectAsState()
+    val notice by Sona.notice.collectAsState()
     val refused by Sona.licenceRefused.collectAsState()
     val confirmQuestion by PendingConfirm.question.collectAsState()
     val contactChoice by PendingCall.choiceFlow.collectAsState()
@@ -331,9 +306,9 @@ private fun SonaScreen(
     var simple by remember { mutableStateOf(Prefs.simpleMode(context)) }
     // Read favourites on each recomposition, so a new favourite appears after the reply.
     val favourites = Prefs.favourites(context)
-    // While the phone is locked with a secure lock, show no chat, settings or private data.
+    // While the phone is locked, show the voice screen only: no chat, settings or private data.
     if (locked) {
-        LockedScreen()
+        LockedScreen(state = state, heard = heard, notice = notice, onTalk = onTalk)
         return
     }
     val baseDensity = LocalDensity.current
@@ -586,9 +561,9 @@ private fun SimpleButtons(
     }
 }
 
-/** Shown while the phone is locked with a secure lock. No chat, no settings, no private data. */
+/** Shown while the phone is locked. Voice works here, but private chat and settings stay hidden. */
 @Composable
-private fun LockedScreen() {
+private fun LockedScreen(state: SonaState, heard: String, notice: String, onTalk: () -> Unit) {
     Column(
         Modifier
             .fillMaxSize()
@@ -600,10 +575,42 @@ private fun LockedScreen() {
     ) {
         Text("SONA", color = Cyan, fontSize = 15.sp, letterSpacing = 6.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(14.dp))
+        Orb(state, Modifier.fillMaxWidth().height(150.dp))
         Text(
-            text = LockPrivacy.LOCKED_MESSAGE,
-            color = Mist,
+            text = statusText(state, heard),
+            color = Color(0xFF8FB3B8),
             fontSize = 15.sp,
+            textAlign = TextAlign.Center
+        )
+        if (notice.isNotBlank() && state == SonaState.IDLE) {
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = notice,
+                color = Color(0xFFFFB86B),
+                fontSize = 14.sp,
+                textAlign = TextAlign.Center
+            )
+        }
+        Spacer(Modifier.height(20.dp))
+        Button(
+            onClick = onTalk,
+            modifier = Modifier.fillMaxWidth().height(56.dp),
+            shape = RoundedCornerShape(16.dp)
+        ) {
+            Text(
+                when (state) {
+                    SonaState.LISTENING -> "Stop"
+                    SonaState.SPEAKING -> "Stop and talk"
+                    else -> "Talk to Sona"
+                },
+                fontSize = 17.sp
+            )
+        }
+        Spacer(Modifier.height(14.dp))
+        Text(
+            text = "Sona works on the lock screen. Unlock to see the chat.",
+            color = Color(0xFF8FB3B8),
+            fontSize = 13.sp,
             textAlign = TextAlign.Center
         )
     }

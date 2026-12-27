@@ -14,9 +14,10 @@ import javax.crypto.spec.SecretKeySpec
 /** Pure helpers for the ten improvements. Unit-tested without Android. */
 
 object AiErrorText {
-    /** Turns a raw network or API error into a short, clear sentence. */
+    /** Turns a raw network or API error into a short, clear sentence with its own reason. */
     fun friendly(raw: String): String {
         val t = raw.lowercase(Locale.US)
+        val serverCode = Regex("\\b5\\d\\d\\b").find(raw)?.value
         return when {
             t.contains("local-only") -> raw
             t.contains("add a model key") -> raw
@@ -24,10 +25,13 @@ object AiErrorText {
             t.contains("429") || t.contains("rate limit") || t.contains("quota") ||
                 t.contains("resource_exhausted") ->
                 "The free AI limit is full for now. Wait a minute and try again. Device commands still work."
+            t.contains("402") || t.contains("insufficient balance") || t.contains("payment required") ||
+                t.contains("credit") ->
+                "The AI key has no credit left. Add credit or use another key in Settings. Device commands still work."
             t.contains("401") || t.contains("403") || t.contains("invalid api key") ||
                 t.contains("api key not valid") || t.contains("unauthorized") ||
                 t.contains("permission denied") ->
-                "The model key did not work. Check the key and AI service in Settings."
+                "The model key did not work because the AI service refused it. Check the key and AI service in Settings."
             t.contains("not activated") || t.contains("activate the model") ||
                 t.contains("modelnotopen") || t.contains("model not open") ->
                 "The BytePlus account has not turned on this model. Turn it on in the BytePlus ModelArk console, " +
@@ -35,19 +39,57 @@ object AiErrorText {
             t.contains("404") || t.contains("model not found") || t.contains("not found for api version") ||
                 t.contains("does not exist") || t.contains("invalid model") ||
                 t.contains("invalid name") ->
-                "The model name is not right. Check the model name in Settings."
+                "The model name is not right, so the AI service did not find it. Check the model name in Settings."
+            serverCode != null || t.contains("internal server error") || t.contains("service unavailable") ||
+                t.contains("bad gateway") ->
+                "The AI service had a server problem" + (if (serverCode != null) " (Error $serverCode)" else "") +
+                    ". Wait a moment and try again. Device commands still work."
+            t.contains("ssl") || t.contains("certificate") || t.contains("certpath") ->
+                "The secure connection to the AI service failed. Check the date and time on your phone and try again."
+            t.contains("timed out") || t.contains("timeoutexception") || t.contains("timeout") ->
+                "The AI service took too long to answer. Check your internet connection and try again."
+            t.contains("400") || t.contains("bad request") || t.contains("invalid argument") ->
+                "The AI service did not accept the request. Try different words, or check the model name in Settings."
             t.contains("unknownhost") || t.contains("unable to resolve host") ||
                 t.contains("no address associated") || t.contains("failed to connect") ||
                 t.contains("connectexception") || t.contains("network is unreachable") ||
-                t.contains("timed out") || t.contains("timeoutexception") || t.contains("socket") ||
-                t.contains("econnrefused") || t.contains("no internet") ->
+                t.contains("socket") || t.contains("econnrefused") || t.contains("no internet") ->
                 "No internet connection. Check Wi-Fi or mobile data, then try again. " +
                     "Device commands still work."
             t.contains("no ai provider") ->
                 "No AI service has a key. Add a model key in Settings. Device commands still work."
-            else -> "The AI service is not working right now. Device commands still work. Say help to see them."
+            raw.isBlank() ->
+                "The AI service is not working right now. It gave no error details. Check your internet connection " +
+                    "and model key in Settings. Device commands still work. Say help to see them."
+            else ->
+                "The AI service is not working right now. It reported an unknown error. Check your internet connection " +
+                    "and model key in Settings. Device commands still work. Say help to see them."
         }
     }
+}
+
+/** Plain reasons for app faults, so each fault shows what really went wrong. */
+object FaultText {
+    fun cause(e: Throwable): String {
+        val name = e.javaClass.simpleName
+        val msg = e.message?.replace(Regex("\\s+"), " ")?.trim()?.take(120)
+        return when {
+            e is SecurityException ->
+                "Sona does not have the needed permission. Check permissions in Settings."
+            name == "ActivityNotFoundException" ->
+                "No app on this phone can handle that action."
+            e is IllegalArgumentException ->
+                msg?.takeIf { it.isNotBlank() } ?: "Some details were not valid."
+            e is IllegalStateException ->
+                msg?.takeIf { it.isNotBlank() } ?: "The app was not ready for this action."
+            !msg.isNullOrBlank() -> msg
+            name.isNotBlank() -> "The app hit a $name error."
+            else -> "An unknown app error happened."
+        }
+    }
+
+    fun actionFailed(action: String, e: Throwable): String =
+        "I could not $action. Reason: " + cause(e)
 }
 
 object OfflineReplies {

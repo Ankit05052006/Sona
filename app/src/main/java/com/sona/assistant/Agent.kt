@@ -209,7 +209,7 @@ object Agent {
                 }
             } catch (e: Exception) {
                 Log.w(TAG, "step failed", e)
-                "I could not do that."
+                FaultText.actionFailed("finish that step", e)
             }.trim()
             if (reply.isNotBlank()) replies.add(reply)
         }
@@ -371,7 +371,7 @@ object Agent {
                 }
             } catch (e: Exception) {
                 Log.w(TAG, "tool failed: " + call.name, e)
-                "I could not do that."
+                FaultText.actionFailed("use the ${call.name.replace('_', ' ')} tool", e)
             }
         }
 

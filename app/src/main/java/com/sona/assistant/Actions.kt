@@ -59,7 +59,7 @@ object Actions {
             ok
         } catch (e: Exception) {
             Log.w(TAG, "launch failed", e)
-            fail
+            fail.trimEnd('.') + ". Reason: " + FaultText.cause(e)
         }
     }
 
@@ -495,7 +495,7 @@ object Actions {
             "Answering."
         } catch (e: Exception) {
             Log.w(TAG, "answer failed", e)
-            "The phone blocked me from answering."
+            "The phone blocked me from answering. Reason: " + FaultText.cause(e)
         }
     }
 
@@ -513,7 +513,7 @@ object Actions {
             if (on) "Flashlight on." else "Flashlight off."
         } catch (e: Exception) {
             Log.w(TAG, "torch failed", e)
-            "I could not change the flashlight."
+            FaultText.actionFailed("change the flashlight", e)
         }
     }
 
@@ -527,7 +527,8 @@ object Actions {
             )
             if (up) "Louder." else "Quieter."
         } catch (e: Exception) {
-            "I could not change the volume."
+            Log.w(TAG, "volume failed", e)
+            FaultText.actionFailed("change the volume", e)
         }
     }
 
@@ -537,7 +538,8 @@ object Actions {
             audio.ringerMode = if (silent) AudioManager.RINGER_MODE_SILENT else AudioManager.RINGER_MODE_NORMAL
             if (silent) "Phone is silent." else "Ringer is on."
         } catch (e: Exception) {
-            "Android blocked the ringer change. Allow do not disturb access for Sona."
+            Log.w(TAG, "ringer failed", e)
+            "Android blocked the ringer change. Allow do not disturb access for Sona. Reason: " + FaultText.cause(e)
         }
     }
 

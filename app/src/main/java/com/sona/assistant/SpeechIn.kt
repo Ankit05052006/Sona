@@ -81,7 +81,7 @@ class SpeechIn(
                 running = false
                 releaseRoute()
                 destroyEngine()
-                onError(errorText(error))
+                onError(SpeechAssist.speechErrorText(error))
                 Sona.stopListening()
             }
 
@@ -91,9 +91,10 @@ class SpeechIn(
                 running = false
                 releaseRoute()
                 val list = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                val text = list?.firstOrNull()?.trim().orEmpty()
+                val scores = results?.getFloatArray(RecognizerIntent.EXTRA_CONFIDENCE_SCORES)?.toList()
+                val text = SpeechAssist.pickResult(list, scores)
                 destroyEngine()
-                if (text.isEmpty()) onError("I did not catch that.") else onFinal(text)
+                if (text.isEmpty()) onError("The speech service finished, but it returned no words. Please try speaking again.") else onFinal(text)
                 Sona.stopListening()
             }
 
@@ -107,16 +108,27 @@ class SpeechIn(
 
         })
 
+        val selectedLanguage = Prefs.language(context)
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, Prefs.language(context))
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, selectedLanguage)
+            putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.packageName)
             // Android 13+ can pick the spoken language itself from this preferred list.
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, arrayListOf(Prefs.language(context)))
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, arrayListOf(selectedLanguage))
                 putExtra(RecognizerIntent.EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE, true)
+                // Tell the recognizer which commands and app names to expect.
+                putStringArrayListExtra(
+                    RecognizerIntent.EXTRA_BIASING_STRINGS,
+                    SpeechAssist.biasingPhrases()
+                )
             }
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
+            // Give the user time to finish a sentence and to pause between words.
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 1500L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1000L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1200L)
             if (useOnDevice || Prefs.preferOfflineSpeech(context)) {
                 putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
             }
@@ -131,7 +143,7 @@ class SpeechIn(
             running = false
             releaseRoute()
             destroyEngine()
-            onError("I could not start the microphone.")
+            onError("I could not start the microphone because the speech service did not start. Close other apps that use the microphone and try again.")
         }
     }
 
@@ -162,18 +174,5 @@ class SpeechIn(
         } catch (_: Exception) {
         }
         recognizer = null
-    }
-
-    private fun errorText(error: Int): String = when (error) {
-        SpeechRecognizer.ERROR_NO_MATCH -> "I did not catch that."
-        SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "I did not hear anything."
-        SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT ->
-            "The speech service needs the internet. Connect, or turn on offline speech in Settings."
-        SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "I need the microphone permission."
-        SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "The microphone is busy. Try again."
-        SpeechRecognizer.ERROR_AUDIO -> "The microphone had a problem."
-        12 -> "This phone's speech service does not support the chosen language. Pick another language or type below."
-        13 -> "This phone's speech service does not have the chosen language. Pick another language or type below."
-        else -> "I did not catch that."
     }
 }

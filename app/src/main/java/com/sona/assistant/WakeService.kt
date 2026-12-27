@@ -336,7 +336,6 @@ class WakeService : Service() {
     fun startBargeIn() {
         if (!Prefs.wakeEnabled(this) || !micGranted() || !running) return
         if (Sona.state.value != SonaState.SPEAKING) return
-        if (LockPrivacy.isSecureLocked(this)) return
         if (!WakeKws.modelPresent(this)) return
         handler.removeCallbacksAndMessages(null)
         stopEngine()
