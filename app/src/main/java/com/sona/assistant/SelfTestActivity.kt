@@ -72,6 +72,9 @@ private fun SelfTestScreen(onClose: () -> Unit) {
     var modelResult by remember { mutableStateOf("Not tried yet") }
     var modelOk by remember { mutableStateOf<Boolean?>(null) }
     var modelBusy by remember { mutableStateOf(false) }
+    var quickBusy by remember { mutableStateOf(false) }
+    var quickResults by remember { mutableStateOf(emptyList<Check>()) }
+    val quickFinished = quickResults.isNotEmpty() && quickResults.all { it.ok != null }
     val scope = rememberCoroutineScope()
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -135,6 +138,51 @@ private fun SelfTestScreen(onClose: () -> Unit) {
             fontSize = 14.sp,
             modifier = Modifier.padding(vertical = 8.dp)
         )
+
+        Section("Quick check")
+        Text(
+            "One tap checks the microphone, speech, key and permissions. Nothing is saved.",
+            color = Unknown,
+            fontSize = 12.sp,
+            modifier = Modifier.padding(bottom = 6.dp)
+        )
+        Button(
+            onClick = {
+                if (quickBusy) return@Button
+                quickBusy = true
+                quickResults = listOf("Microphone", "Speech", "Key", "Permissions")
+                    .map { Check(it, "Checking…", null) }
+                scope.launch {
+                    try {
+                        PhoneCheck.run(ctx) { r ->
+                            val detail = (if (r.ok) "Pass: " else "Fail: ") + r.detail
+                            quickResults = quickResults.map { old ->
+                                if (old.label == r.label) Check(r.label, detail, r.ok) else old
+                            }
+                        }
+                    } catch (_: Exception) {
+                        quickResults = quickResults.map { old ->
+                            if (old.ok == null) Check(old.label, "Fail: check stopped", false) else old
+                        }
+                    } finally {
+                        quickBusy = false
+                    }
+                }
+            },
+            enabled = !quickBusy,
+            shape = RoundedCornerShape(12.dp)
+        ) { Text(if (quickBusy) "Checking…" else "Run quick check", fontSize = 13.sp) }
+        Spacer(Modifier.height(6.dp))
+        quickResults.forEach { CheckRow(it) }
+        if (quickFinished) {
+            val failed = quickResults.count { it.ok == false }
+            Text(
+                if (failed == 0) "All quick checks passed." else "$failed quick check(s) failed.",
+                color = if (failed == 0) Good else Bad,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(bottom = 4.dp)
+            )
+        }
 
         Section("Permissions")
         permissionChecks.forEach { (check, permission) ->

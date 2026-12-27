@@ -199,7 +199,7 @@ object PhraseMatcher {
         )
         fillers.forEach { s = s.replace(it, " ") }
         // A comma left after "Hey Sona," must not block commands that start with a word.
-        return s.replace(Regex("[,]+"), " ").replace(Regex("\\s+"), " ").trim()
+        return s.replace(',', ' ').replace(Regex("\\s+"), " ").trim()
     }
 
     private fun firstNumber(text: String): String? =
