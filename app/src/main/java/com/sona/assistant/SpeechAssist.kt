@@ -2,7 +2,7 @@ package com.sona.assistant
 
 import android.speech.SpeechRecognizer
 
-/** Speech input helpers: word hints, best-result choice and clear error reasons. */
+/** Speech input helpers: word hints and clear error reasons. */
 object SpeechAssist {
     private val commandPhrases = listOf(
         "Hey Sona", "call", "dial", "open", "WhatsApp", "camera", "flashlight", "torch",
@@ -15,19 +15,6 @@ object SpeechAssist {
 
     /** Words and app names that the recognizer should expect from Sona commands. */
     fun biasingPhrases(): ArrayList<String> = ArrayList(commandPhrases)
-
-    /** Chooses the result with the highest confidence. Uses the first result when scores are missing. */
-    fun pickResult(candidates: List<String>?, scores: List<Float>?): String {
-        val clean = candidates.orEmpty().map { it.trim() }
-        val firstIndex = clean.indexOfFirst { it.isNotEmpty() }
-        if (firstIndex < 0) return ""
-        if (scores == null || scores.size != clean.size) return clean[firstIndex]
-        var bestIndex = firstIndex
-        for (i in clean.indices) {
-            if (clean[i].isNotEmpty() && scores[i] > scores[bestIndex]) bestIndex = i
-        }
-        return clean[bestIndex]
-    }
 
     /** One clear reason for each speech error, so different faults do not show the same line. */
     fun speechErrorText(error: Int): String = when (error) {

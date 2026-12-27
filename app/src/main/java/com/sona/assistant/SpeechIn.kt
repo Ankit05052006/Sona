@@ -69,7 +69,7 @@ class SpeechIn(
             override fun onEndOfSpeech() {}
             override fun onEvent(eventType: Int, params: Bundle?) {}
 
-                        override fun onError(error: Int) {
+            override fun onError(error: Int) {
                 if (mySession != session) return
                 if (OfflineSpeech.shouldRetryOnDevice(error, triedOnDevice, Build.VERSION.SDK_INT, onDeviceAvailable())) {
                     triedOnDevice = true
@@ -85,21 +85,18 @@ class SpeechIn(
                 Sona.stopListening()
             }
 
-
-                        override fun onResults(results: Bundle?) {
+            override fun onResults(results: Bundle?) {
                 if (mySession != session) return
                 running = false
                 releaseRoute()
                 val list = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                val scores = results?.getFloatArray(RecognizerIntent.EXTRA_CONFIDENCE_SCORES)?.toList()
-                val text = SpeechAssist.pickResult(list, scores)
+                val text = list?.firstOrNull()?.trim().orEmpty()
                 destroyEngine()
                 if (text.isEmpty()) onError("The speech service finished, but it returned no words. Please try speaking again.") else onFinal(text)
                 Sona.stopListening()
             }
 
-
-                                    override fun onPartialResults(partialResults: Bundle?) {
+            override fun onPartialResults(partialResults: Bundle?) {
                 if (mySession != session) return
                 val list = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                 val text = list?.firstOrNull()?.trim().orEmpty()
@@ -124,11 +121,6 @@ class SpeechIn(
                 )
             }
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
-            // Give the user time to finish a sentence and to pause between words.
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 1500L)
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1000L)
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1200L)
             if (useOnDevice || Prefs.preferOfflineSpeech(context)) {
                 putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
             }

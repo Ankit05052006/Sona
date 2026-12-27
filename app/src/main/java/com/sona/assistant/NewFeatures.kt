@@ -46,7 +46,7 @@ object AiErrorText {
                     ". Wait a moment and try again. Device commands still work."
             t.contains("ssl") || t.contains("certificate") || t.contains("certpath") ->
                 "The secure connection to the AI service failed. Check the date and time on your phone and try again."
-            t.contains("timed out") || t.contains("timeoutexception") || t.contains("timeout") ->
+            t.contains("timed out") || t.contains("timeout") ->
                 "The AI service took too long to answer. Check your internet connection and try again."
             t.contains("400") || t.contains("bad request") || t.contains("invalid argument") ->
                 "The AI service did not accept the request. Try different words, or check the model name in Settings."
@@ -58,11 +58,8 @@ object AiErrorText {
                     "Device commands still work."
             t.contains("no ai provider") ->
                 "No AI service has a key. Add a model key in Settings. Device commands still work."
-            raw.isBlank() ->
-                "The AI service is not working right now. It gave no error details. Check your internet connection " +
-                    "and model key in Settings. Device commands still work. Say help to see them."
             else ->
-                "The AI service is not working right now. It reported an unknown error. Check your internet connection " +
+                "The AI service is not working right now. It gave an unknown error. Check your internet connection " +
                     "and model key in Settings. Device commands still work. Say help to see them."
         }
     }
@@ -83,8 +80,7 @@ object FaultText {
             e is IllegalStateException ->
                 msg?.takeIf { it.isNotBlank() } ?: "The app was not ready for this action."
             !msg.isNullOrBlank() -> msg
-            name.isNotBlank() -> "The app hit a $name error."
-            else -> "An unknown app error happened."
+            else -> "An unexpected app error happened."
         }
     }
 

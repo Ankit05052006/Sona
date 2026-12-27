@@ -7,22 +7,6 @@ import org.junit.Test
 class SpeechAssistTest {
 
     @Test
-    fun picksHighestConfidenceResult() {
-        val text = SpeechAssist.pickResult(
-            listOf("open what sapp", "open WhatsApp", "open what's up"),
-            listOf(0.42f, 0.91f, 0.55f)
-        )
-        assertEquals("open WhatsApp", text)
-    }
-
-    @Test
-    fun fallsBackToFirstResultWithoutScores() {
-        assertEquals("call Ritam", SpeechAssist.pickResult(listOf("call Ritam", "call return"), null))
-        assertEquals("", SpeechAssist.pickResult(emptyList(), emptyList()))
-        assertEquals("", SpeechAssist.pickResult(null, null))
-    }
-
-    @Test
     fun eachSpeechErrorGetsItsOwnReason() {
         val errors = listOf(
             android.speech.SpeechRecognizer.ERROR_NO_MATCH,
