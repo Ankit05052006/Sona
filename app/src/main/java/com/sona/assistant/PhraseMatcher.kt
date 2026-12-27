@@ -198,7 +198,8 @@ object PhraseMatcher {
             "could you", "can you", "would you", "will you", "for me"
         )
         fillers.forEach { s = s.replace(it, " ") }
-        return s.replace(Regex("\\s+"), " ").trim()
+        // A comma left after "Hey Sona," must not block commands that start with a word.
+        return s.replace(Regex("[,]+"), " ").replace(Regex("\\s+"), " ").trim()
     }
 
     private fun firstNumber(text: String): String? =
