@@ -17,7 +17,7 @@ object AiProviders {
     val all: List<AiProvider> = listOf(
         AiProvider(
             id = "gemini",
-            label = "Google Gemini (free tier)",
+            label = "AI service",
             baseUrl = "https://generativelanguage.googleapis.com/v1beta/openai",
             defaultModel = "gemini-3.5-flash-lite",
             note = "Free key from Google AI Studio. Free-tier questions may be used to improve Google products. " +
@@ -25,7 +25,7 @@ object AiProviders {
         ),
         AiProvider(
             id = "byteplus",
-            label = "BytePlus ModelArk",
+            label = "AI service",
             baseUrl = "https://ark.ap-southeast.bytepluses.com/api/v3",
             defaultModel = BuildConfig.ARK_MODEL,
             note = "Needs a paid key. Only for questions. Phone commands work with no key."

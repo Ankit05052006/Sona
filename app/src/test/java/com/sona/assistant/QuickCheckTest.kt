@@ -16,8 +16,8 @@ class QuickCheckTest {
 
     @Test
     fun keyCheckNeedsKeyWorksReply() {
-        assertTrue(QuickCheckRules.keyWorks("Key works (Google Gemini (free tier)). The model said: ready"))
+        assertTrue(QuickCheckRules.keyWorks("AI works. It said: ready"))
         assertFalse(QuickCheckRules.keyWorks("Failed. Error 401"))
-        assertFalse(QuickCheckRules.keyWorks("No model key set. Add it in Settings."))
+        assertFalse(QuickCheckRules.keyWorks("The AI service is not ready."))
     }
 }

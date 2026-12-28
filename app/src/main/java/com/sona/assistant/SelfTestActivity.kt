@@ -69,9 +69,6 @@ private fun SelfTestScreen(onClose: () -> Unit) {
     var refresh by remember { mutableStateOf(0) }
     var voiceResult by remember { mutableStateOf("Not tried yet") }
     var voiceOk by remember { mutableStateOf<Boolean?>(null) }
-    var modelResult by remember { mutableStateOf("Not tried yet") }
-    var modelOk by remember { mutableStateOf<Boolean?>(null) }
-    var modelBusy by remember { mutableStateOf(false) }
     var quickBusy by remember { mutableStateOf(false) }
     var quickResults by remember { mutableStateOf(emptyList<Check>()) }
     val quickFinished = quickResults.isNotEmpty() && quickResults.all { it.ok != null }
@@ -103,17 +100,12 @@ private fun SelfTestScreen(onClose: () -> Unit) {
     val speechIn = remember(refresh) { SpeechRecognizer.isRecognitionAvailable(ctx) }
     val screeningRole = remember(refresh) { Permissions.screeningRoleHeld(ctx) }
     val assistantRole = remember(refresh) { Permissions.assistantRoleHeld(ctx) }
-    val keySet = remember(refresh) { Prefs.anyApiKey(ctx) }
-    val geminiKeySet = remember(refresh) { Prefs.userApiKeyFor(ctx, "gemini").isNotBlank() }
-    val byteplusKeySet = remember(refresh) { Prefs.userApiKeyFor(ctx, "byteplus").isNotBlank() }
-    val providerId = remember(refresh) { Prefs.aiProvider(ctx) }
-    val providerLabel = remember(refresh) { AiProviders.byId(providerId).label }
-    val modelName = remember(refresh) { AiProviders.modelFor(providerId, Prefs.aiModel(ctx)) }
+    val aiReady = remember(refresh) { Prefs.anyApiKey(ctx) || Prefs.serverUrl(ctx).isNotBlank() }
 
     val problems = permissionChecks.count { it.first.ok != true } +
         (if (!voiceReady) 1 else 0) +
         (if (!speechIn) 1 else 0) +
-        (if (modelOk == false) 1 else 0) +
+        (if (!aiReady) 1 else 0) +
         (if (voiceOk == false) 1 else 0) +
         (if (wakeOn && !overlayOk) 1 else 0) +
         (if (wakeOn && !batteryOk) 1 else 0)
@@ -127,7 +119,7 @@ private fun SelfTestScreen(onClose: () -> Unit) {
             .padding(horizontal = 18.dp)
     ) {
         Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Self-test", color = Cyan, fontSize = 15.sp, letterSpacing = 4.sp, fontWeight = FontWeight.SemiBold)
+            Text("Phone check", color = Cyan, fontSize = 15.sp, letterSpacing = 4.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.weight(1f))
             TextButton(onClick = onClose) { Text("Close", color = Cyan.copy(alpha = 0.85f), fontSize = 13.sp) }
         }
@@ -141,7 +133,7 @@ private fun SelfTestScreen(onClose: () -> Unit) {
 
         Section("Quick check")
         Text(
-            "One tap checks the microphone, speech, key and permissions. Nothing is saved.",
+            "One tap checks the microphone, speech, AI and permissions. Nothing is saved.",
             color = Unknown,
             fontSize = 12.sp,
             modifier = Modifier.padding(bottom = 6.dp)
@@ -150,7 +142,7 @@ private fun SelfTestScreen(onClose: () -> Unit) {
             onClick = {
                 if (quickBusy) return@Button
                 quickBusy = true
-                quickResults = listOf("Microphone", "Speech", "Key", "Permissions")
+                quickResults = listOf("Microphone", "Speech", "AI", "Permissions")
                     .map { Check(it, "Checking…", null) }
                 scope.launch {
                     try {
@@ -214,29 +206,10 @@ private fun SelfTestScreen(onClose: () -> Unit) {
         Spacer(Modifier.height(6.dp))
         ResultText(voiceResult, voiceOk)
 
-        Section("Brain")
-        CheckRow(Check("AI service", providerLabel, null))
-        CheckRow(Check("Gemini key", if (geminiKeySet) "Set" else "Not set", if (geminiKeySet) null else false))
-        CheckRow(Check("BytePlus key", if (byteplusKeySet) "Set" else "Not set", if (byteplusKeySet) null else false))
+        Section("Assistant")
+        CheckRow(Check("AI answers", if (aiReady) "Ready" else "Not ready", if (aiReady) null else false))
         CheckRow(Check("Questions sent this week", Prefs.aiCallsThisWeek(ctx).toString(), null))
         CheckRow(Check("Local-only mode", if (Prefs.localOnly(ctx)) "On" else "Off", null))
-        Button(
-            onClick = {
-                modelOk = null
-                modelBusy = true
-                modelResult = "Asking"
-                scope.launch {
-                    val reply = Llm.probe(ctx)
-                    modelResult = reply
-                    modelOk = reply.startsWith("Key works")
-                    modelBusy = false
-                }
-            },
-            enabled = !modelBusy,
-            shape = RoundedCornerShape(12.dp)
-        ) { Text(if (modelBusy) "Asking…" else "Ask the model", fontSize = 13.sp) }
-        Spacer(Modifier.height(6.dp))
-        ResultText(modelResult, modelOk)
 
         Section("Phone")
         CheckRow(
@@ -299,13 +272,9 @@ private fun SelfTestScreen(onClose: () -> Unit) {
             )
         )
         CheckRow(Check("Android version", Build.VERSION.RELEASE, null))
-        CheckRow(Check("Edition", if (BuildConfig.FLAVOR == "direct") "Direct" else "Play", null))
 
-        Section("Build")
-        CheckRow(Check("Model", modelName, null))
-        CheckRow(Check("Key in app file", "No", null))
+        Section("More")
         CheckRow(Check("Language", Languages.nameFor(Prefs.language(ctx)), null))
-        CheckRow(Check("Licence server", Prefs.serverUrl(ctx).ifBlank { "Not set" }, null))
         CheckRow(
             Check(
                 "Blocked numbers",

@@ -40,26 +40,26 @@ object AiErrorText {
         val serverCode = Regex("\\b5\\d\\d\\b").find(raw)?.value
         return when {
             t.contains("local-only") -> raw
-            t.contains("add a model key") -> raw
+            t.contains("add a model key") ->
+                "The AI service is not ready on this phone. Device commands still work."
             t.contains("update") || t.contains("too old") -> raw
             t.contains("429") || t.contains("rate limit") || t.contains("quota") ||
                 t.contains("resource_exhausted") ->
-                "The free AI limit is full for now. Wait a minute and try again. Device commands still work."
+                "The AI service is busy for now. Wait a minute and try again. Device commands still work."
             t.contains("402") || t.contains("insufficient balance") || t.contains("payment required") ||
                 t.contains("credit") ->
-                "The AI key has no credit left. Add credit or use another key in Settings. Device commands still work."
+                "The AI service has no credit left. Device commands still work."
             t.contains("401") || t.contains("403") || t.contains("invalid api key") ||
                 t.contains("api key not valid") || t.contains("unauthorized") ||
                 t.contains("permission denied") ->
-                "The model key did not work because the AI service refused it. Check the key and AI service in Settings."
+                "The AI service refused the request. Device commands still work."
             t.contains("not activated") || t.contains("activate the model") ||
                 t.contains("modelnotopen") || t.contains("model not open") ->
-                "The BytePlus account has not turned on this model. Turn it on in the BytePlus ModelArk console, " +
-                    "or use Google Gemini in Settings."
+                "The AI service is not ready for this phone. Device commands still work."
             t.contains("404") || t.contains("model not found") || t.contains("not found for api version") ||
                 t.contains("does not exist") || t.contains("invalid model") ||
                 t.contains("invalid name") ->
-                "The model name is not right, so the AI service did not find it. Check the model name in Settings."
+                "The AI service could not find the right model. Device commands still work."
             serverCode != null || t.contains("internal server error") || t.contains("service unavailable") ||
                 t.contains("bad gateway") ->
                 "The AI service had a server problem" + (if (serverCode != null) " (Error $serverCode)" else "") +
@@ -69,7 +69,7 @@ object AiErrorText {
             t.contains("timed out") || t.contains("timeout") ->
                 "The AI service took too long to answer. Check your internet connection and try again."
             t.contains("400") || t.contains("bad request") || t.contains("invalid argument") ->
-                "The AI service did not accept the request. Try different words, or check the model name in Settings."
+                "The AI service did not accept the request. Try different words. Device commands still work."
             t.contains("unknownhost") || t.contains("unable to resolve host") ||
                 t.contains("no address associated") || t.contains("failed to connect") ||
                 t.contains("connectexception") || t.contains("network is unreachable") ||
@@ -77,10 +77,10 @@ object AiErrorText {
                 "No internet connection. Check Wi-Fi or mobile data, then try again. " +
                     "Device commands still work."
             t.contains("no ai provider") ->
-                "No AI service has a key. Add a model key in Settings. Device commands still work."
+                "The AI service is not ready on this phone. Device commands still work."
             else ->
-                "The AI service is not working right now. It gave an unknown error. Check your internet connection " +
-                    "and model key in Settings. Device commands still work. Say help to see them."
+                "The AI service is not working right now. Check your internet connection and try again. " +
+                    "Device commands still work. Say help to see them."
         }
     }
 }

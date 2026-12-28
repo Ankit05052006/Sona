@@ -49,8 +49,6 @@ fun SettingsDialog(onClose: () -> Unit, onLargeTextChange: ((Boolean) -> Unit)? 
     var callerAnnounce by remember { mutableStateOf(Prefs.callerAnnounce(ctx)) }
     var simpleMode by remember { mutableStateOf(Prefs.simpleMode(ctx)) }
     var speechRate by remember { mutableStateOf(Prefs.speechRate(ctx)) }
-    var geminiKey by remember { mutableStateOf(Prefs.userApiKeyFor(ctx, "gemini")) }
-    var byteplusKey by remember { mutableStateOf(Prefs.userApiKeyFor(ctx, "byteplus")) }
     var rejectUnknown by remember { mutableStateOf(Prefs.rejectUnknown(ctx)) }
     var wake by remember { mutableStateOf(Prefs.wakeEnabled(ctx)) }
     var localOnly by remember { mutableStateOf(Prefs.localOnly(ctx)) }
@@ -59,10 +57,6 @@ fun SettingsDialog(onClose: () -> Unit, onLargeTextChange: ((Boolean) -> Unit)? 
     var screenConsent by remember { mutableStateOf(Prefs.screenAgentConsent(ctx)) }
     var language by remember { mutableStateOf(Prefs.language(ctx)) }
     var langOpen by remember { mutableStateOf(false) }
-    var provider by remember { mutableStateOf(Prefs.aiProvider(ctx)) }
-    var providerOpen by remember { mutableStateOf(false) }
-    var model by remember { mutableStateOf(Prefs.aiModel(ctx)) }
-    var server by remember { mutableStateOf(Prefs.serverUrl(ctx)) }
     var refresh by remember { mutableStateOf(0) }
     var search by remember { mutableStateOf("") }
     var offlineSpeech by remember { mutableStateOf(Prefs.preferOfflineSpeech(ctx)) }
@@ -84,14 +78,8 @@ fun SettingsDialog(onClose: () -> Unit, onLargeTextChange: ((Boolean) -> Unit)? 
         largeText = Prefs.largeText(ctx)
         screenConsent = Prefs.screenAgentConsent(ctx)
         language = Prefs.language(ctx)
-        provider = Prefs.aiProvider(ctx)
-        geminiKey = Prefs.userApiKeyFor(ctx, "gemini")
-        byteplusKey = Prefs.userApiKeyFor(ctx, "byteplus")
-        model = Prefs.aiModel(ctx)
-        server = Prefs.serverUrl(ctx)
         offlineSpeech = Prefs.preferOfflineSpeech(ctx)
         langOpen = false
-        providerOpen = false
     }
 
     fun matches(vararg words: String): Boolean =
@@ -158,15 +146,10 @@ fun SettingsDialog(onClose: () -> Unit, onLargeTextChange: ((Boolean) -> Unit)? 
         Prefs.setSimpleMode(ctx, simpleMode)
         Prefs.setSpeechRate(ctx, speechRate)
         Prefs.setPreferOfflineSpeech(ctx, offlineSpeech)
-        Prefs.setAiProvider(ctx, provider)
-        Prefs.setApiKeyFor(ctx, "gemini", geminiKey.trim())
-        Prefs.setApiKeyFor(ctx, "byteplus", byteplusKey.trim())
         Prefs.setRejectUnknown(ctx, rejectUnknown)
         Prefs.setWakeEnabled(ctx, wake)
         Prefs.setLocalOnly(ctx, localOnly)
         Prefs.setReduceMotion(ctx, reduceMotion)
-        Prefs.setAiModel(ctx, model.trim())
-        Prefs.setServerUrl(ctx, server.trim())
         Prefs.setLanguage(ctx, language)
         SpeechOut.setLanguage(language)
         if (wake && Permissions.granted(ctx, Manifest.permission.RECORD_AUDIO)) WakeService.start(ctx)
@@ -234,81 +217,6 @@ fun SettingsDialog(onClose: () -> Unit, onLargeTextChange: ((Boolean) -> Unit)? 
                 )
                 Spacer(Modifier.height(10.dp))
 
-                Box {
-                    OutlinedButton(
-                        onClick = { providerOpen = true },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp)
-                    ) {
-                        Text(
-                            "AI service: " + AiProviders.byId(provider).label,
-                            color = Mist,
-                            fontSize = 13.sp
-                        )
-                    }
-                    DropdownMenu(expanded = providerOpen, onDismissRequest = { providerOpen = false }) {
-                        AiProviders.all.forEach { item ->
-                            DropdownMenuItem(
-                                text = { Text(item.label, fontSize = 13.sp) },
-                                onClick = {
-                                    if (item.id != provider) {
-                                        provider = item.id
-                                        model = ""
-                                    }
-                                    providerOpen = false
-                                }
-                            )
-                        }
-                    }
-                }
-                Text(AiProviders.byId(provider).note, color = Color(0xFF8FB3B8), fontSize = 11.sp)
-                Spacer(Modifier.height(10.dp))
-
-                OutlinedTextField(
-                    value = geminiKey,
-                    onValueChange = { geminiKey = it },
-                    label = { Text("Google Gemini key") },
-                    placeholder = {
-                        Text(if (geminiKey.isNotBlank()) "Key is set" else "Not set. Paste your Gemini key here")
-                    },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = byteplusKey,
-                    onValueChange = { byteplusKey = it },
-                    label = { Text("BytePlus key") },
-                    placeholder = {
-                        Text(if (byteplusKey.isNotBlank()) "Key is set" else "Not set. Paste your BytePlus key here")
-                    },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Text(
-                    "Keys are stored encrypted with the Android Keystore. They are never saved to the backup file or inside the APK.",
-                    color = Color(0xFF8FB3B8), fontSize = 11.sp
-                )
-                Spacer(Modifier.height(10.dp))
-
-                OutlinedTextField(
-                    value = model,
-                    onValueChange = { model = it },
-                    label = { Text("Model name") },
-                    placeholder = { Text(AiProviders.byId(provider).defaultModel) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(Modifier.height(10.dp))
-
-                OutlinedTextField(
-                    value = server,
-                    onValueChange = { server = it },
-                    label = { Text("Licence server") },
-                    placeholder = { Text("Empty = use the key above") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
                 Spacer(Modifier.height(12.dp))
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -610,7 +518,7 @@ fun SettingsDialog(onClose: () -> Unit, onLargeTextChange: ((Boolean) -> Unit)? 
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp)
                 ) {
-                    Text("Self-test: see what works")
+                    Text("Check my phone")
                 }
 
                 Spacer(Modifier.height(14.dp))

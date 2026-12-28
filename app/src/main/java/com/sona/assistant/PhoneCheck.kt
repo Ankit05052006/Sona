@@ -19,7 +19,7 @@ object QuickCheckRules {
     fun missingPermissionLabels(checks: List<Pair<String, Boolean>>): List<String> =
         checks.filterNot { it.second }.map { it.first }
 
-    fun keyWorks(reply: String): Boolean = reply.startsWith("Key works")
+    fun keyWorks(reply: String): Boolean = reply.startsWith("AI works")
 }
 
 /**
@@ -37,7 +37,7 @@ object PhoneCheck {
         try {
             onResult(safely("Microphone") { checkMicrophone(ctx) })
             onResult(safely("Speech") { checkSpeech(ctx) })
-            onResult(safely("Key") { checkKey(ctx) })
+            onResult(safely("AI") { checkKey(ctx) })
             onResult(checkPermissions(ctx))
         } finally {
             wake?.resumeLoop()
@@ -121,13 +121,13 @@ object PhoneCheck {
 
     private suspend fun checkKey(ctx: Context): Result {
         if (!Prefs.anyApiKey(ctx) && Prefs.serverUrl(ctx).isBlank()) {
-            return Result("Key", "No model key in Settings", false)
+            return Result("AI", "The AI service is not ready", false)
         }
         val reply = withTimeoutOrNull(45_000L) { Llm.probe(ctx) }
         return when {
-            reply == null -> Result("Key", "No answer from the AI service in 45 seconds", false)
-            QuickCheckRules.keyWorks(reply) -> Result("Key", reply.take(100), true)
-            else -> Result("Key", AiErrorText.friendly(reply).take(120), false)
+            reply == null -> Result("AI", "No answer from the AI service in 45 seconds", false)
+            QuickCheckRules.keyWorks(reply) -> Result("AI", reply.take(100), true)
+            else -> Result("AI", AiErrorText.friendly(reply).take(120), false)
         }
     }
 

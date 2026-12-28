@@ -70,7 +70,7 @@ object Llm {
             return@withContext "Local-only mode is on, so I cannot use the AI. Turn it off in Settings."
         }
         if (!Prefs.anyApiKey(c) && Prefs.serverUrl(c).isBlank()) {
-            return@withContext "Add a model key in Settings to translate."
+            return@withContext "The AI service is not ready. Device commands still work."
         }
         try {
             val reply = complete(c, system, user, maxTokens, null).content
@@ -101,7 +101,7 @@ object Llm {
             )
         }
         if (!Prefs.anyApiKey(c) && Prefs.serverUrl(c).isBlank()) {
-            return@withContext ModelTurn.Problem("Add a model key in Settings to answer questions.")
+            return@withContext ModelTurn.Problem("The AI service is not ready on this phone. Device commands still work.")
         }
         try {
             val history = MemoryStore.historyText(c)
@@ -159,11 +159,10 @@ object Llm {
     /** Result line for the self-test screen. Never throws. */
     suspend fun probe(c: Context): String = withContext(Dispatchers.IO) {
         val viaServer = Prefs.serverUrl(c).isNotBlank()
-        if (!Prefs.anyApiKey(c) && !viaServer) return@withContext "No model key set. Add it in Settings."
+        if (!Prefs.anyApiKey(c) && !viaServer) return@withContext "The AI service is not ready."
         try {
             val reply = request(c, "You are a test. Answer with one short word.", "Say the word ready.", 20)
-            val path = if (viaServer) "Server" else AiProviders.byId(Prefs.aiProvider(c)).label
-            "Key works ($path). The model said: " + reply.take(60)
+            "AI works. It said: " + reply.take(60)
         } catch (e: Exception) {
             Prefs.setLastError(c, "Probe: " + (e.message ?: "unknown"))
             "Failed. ${e.message ?: "Unknown error."}"
