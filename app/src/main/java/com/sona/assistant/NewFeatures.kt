@@ -62,8 +62,7 @@ object AiErrorText {
                 "The AI service could not find the right model. Device commands still work."
             serverCode != null || t.contains("internal server error") || t.contains("service unavailable") ||
                 t.contains("bad gateway") ->
-                "The AI service had a server problem" + (if (serverCode != null) " (Error $serverCode)" else "") +
-                    ". Wait a moment and try again. Device commands still work."
+                "The AI service is not working right now. Wait a moment and try again. Device commands still work."
             t.contains("ssl") || t.contains("certificate") || t.contains("certpath") ->
                 "The secure connection to the AI service failed. Check the date and time on your phone and try again."
             t.contains("timed out") || t.contains("timeout") ->

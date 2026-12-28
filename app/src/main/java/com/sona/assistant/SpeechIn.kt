@@ -34,7 +34,7 @@ class SpeechIn(
             return
         }
         if (!SpeechRecognizer.isRecognitionAvailable(context)) {
-            onError("This phone has no speech service. Type your words below.")
+            onError("Speech is not available on this phone. Type your words below.")
             return
         }
         triedOnDevice = false
@@ -92,7 +92,7 @@ class SpeechIn(
                 val list = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                 val text = list?.firstOrNull()?.trim().orEmpty()
                 destroyEngine()
-                if (text.isEmpty()) onError("The speech service finished, but it returned no words. Please try speaking again.") else onFinal(text)
+                if (text.isEmpty()) onError("I did not hear words. Please try speaking again.") else onFinal(text)
                 Sona.stopListening()
             }
 
@@ -148,7 +148,7 @@ class SpeechIn(
             running = false
             releaseRoute()
             destroyEngine()
-            onError("I could not start the microphone because the speech service did not start. Close other apps that use the microphone and try again.")
+            onError("I could not start the microphone. Close other apps that use it and try again.")
         }
     }
 

@@ -104,7 +104,7 @@ object PhoneCheck {
             return Result("Speech", "No speech recognition service on this phone", false)
         }
         if (!SpeechOut.isReady()) {
-            return Result("Speech", "Voice engine is not ready", false)
+            return Result("Speech", "Voice output is not ready", false)
         }
         val spoke = withTimeoutOrNull(6000L) {
             suspendCancellableCoroutine<Boolean> { cont ->

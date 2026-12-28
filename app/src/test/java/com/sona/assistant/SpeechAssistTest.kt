@@ -24,7 +24,7 @@ class SpeechAssistTest {
             999
         ).map { SpeechAssist.speechErrorText(it) }
         assertEquals(errors.size, errors.toSet().size)
-        assertTrue(errors.last().contains("999"))
+        assertTrue(errors.last().contains("stopped"))
     }
 
     @Test
@@ -33,7 +33,7 @@ class SpeechAssistTest {
         val server = AiErrorText.friendly("Error 503. Service unavailable")
         val noNet = AiErrorText.friendly("UnknownHostException: Unable to resolve host")
         assertTrue(timeout.contains("too long"))
-        assertTrue(server.contains("server problem"))
+        assertTrue(server.contains("not working"))
         assertTrue(noNet.contains("No internet"))
         assertEquals(3, setOf(timeout, server, noNet).size)
         assertTrue(FaultText.actionFailed("open the camera", SecurityException()).contains("permission"))

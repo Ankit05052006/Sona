@@ -3,10 +3,8 @@ package com.sona.assistant
 /** One AI chat service. */
 data class AiProvider(
     val id: String,
-    val label: String,
     val baseUrl: String,
-    val defaultModel: String,
-    val note: String
+    val defaultModel: String
 )
 
 /** The AI services Sona can use. Basic phone commands do not need any of them. */
@@ -17,18 +15,13 @@ object AiProviders {
     val all: List<AiProvider> = listOf(
         AiProvider(
             id = "gemini",
-            label = "AI service",
             baseUrl = "https://generativelanguage.googleapis.com/v1beta/openai",
-            defaultModel = "gemini-3.5-flash-lite",
-            note = "Free key from Google AI Studio. Free-tier questions may be used to improve Google products. " +
-                "Phone commands work with no key."
+            defaultModel = "gemini-3.5-flash-lite"
         ),
         AiProvider(
             id = "byteplus",
-            label = "AI service",
             baseUrl = "https://ark.ap-southeast.bytepluses.com/api/v3",
-            defaultModel = BuildConfig.ARK_MODEL,
-            note = "Needs a paid key. Only for questions. Phone commands work with no key."
+            defaultModel = BuildConfig.ARK_MODEL
         )
     )
 

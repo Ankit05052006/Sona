@@ -660,7 +660,7 @@ private fun MicrophoneNotice(onContinue: () -> Unit, onClose: () -> Unit) {
                 Text(
                     "Sona listens after you tap Talk to Sona. If you turn on the Hey Sona wake word in " +
                         "Settings, Sona also listens for that phrase while the phone is on. It turns your speech " +
-                        "into text. The text goes to the AI model to get an answer. Sona does not save recordings. " +
+                        "into text. The text goes to the AI service to get an answer. Sona does not save recordings. " +
                         "You can type your commands instead.",
                     color = Mist,
                     fontSize = 14.sp

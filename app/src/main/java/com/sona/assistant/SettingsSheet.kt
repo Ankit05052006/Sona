@@ -246,7 +246,7 @@ fun SettingsDialog(onClose: () -> Unit, onLargeTextChange: ((Boolean) -> Unit)? 
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("Prefer offline speech", color = Mist, fontSize = 14.sp)
-                        Text("Uses the phone's own speech model when it is installed. Works without internet. If it is not installed, Sona falls back on a network error on Android 13 and newer.", color = Color(0xFF8FB3B8), fontSize = 11.sp)
+                        Text("Uses the phone's own voice when it is installed. Works without internet.", color = Color(0xFF8FB3B8), fontSize = 11.sp)
                     }
                     Switch(checked = offlineSpeech, onCheckedChange = { offlineSpeech = it })
                 }
@@ -288,7 +288,7 @@ fun SettingsDialog(onClose: () -> Unit, onLargeTextChange: ((Boolean) -> Unit)? 
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("Reject unknown callers", color = Mist, fontSize = 14.sp)
-                        Text("Needs the call screening role.", color = Color(0xFF8FB3B8), fontSize = 11.sp)
+                        Text("Needs the call screening permission.", color = Color(0xFF8FB3B8), fontSize = 11.sp)
                     }
                     Switch(checked = rejectUnknown, onCheckedChange = { rejectUnknown = it })
                 }
@@ -296,7 +296,7 @@ fun SettingsDialog(onClose: () -> Unit, onLargeTextChange: ((Boolean) -> Unit)? 
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("Local-only mode", color = Mist, fontSize = 14.sp)
-                        Text("No AI or network calls. Commands, maths, converter, jokes, reminders and notes still work.", color = Color(0xFF8FB3B8), fontSize = 11.sp)
+                        Text("No internet or AI answers. Phone commands, maths, converter, jokes, reminders and notes still work.", color = Color(0xFF8FB3B8), fontSize = 11.sp)
                     }
                     Switch(checked = localOnly, onCheckedChange = { localOnly = it })
                 }
@@ -329,9 +329,8 @@ fun SettingsDialog(onClose: () -> Unit, onLargeTextChange: ((Boolean) -> Unit)? 
                         Column(Modifier.weight(1f)) {
                             Text("Screen control and call hang up", color = Mist, fontSize = 14.sp)
                             Text(
-                                "Optional accessibility agent. Off by default. It taps the End call button when Android blocks a normal hang up. " +
-                                    "It runs each action at once, shows a Stop notice while acting, keeps a local action log, and never acts on " +
-                                    "banking, payment, password or OTP screens.",
+                                "Lets Sona tap the End call button when a normal hang up is blocked. Off by default. " +
+                                    "It shows a Stop notice while it works and skips banking, payment, password and OTP screens.",
                                 color = Color(0xFF8FB3B8),
                                 fontSize = 11.sp
                             )
@@ -420,31 +419,10 @@ fun SettingsDialog(onClose: () -> Unit, onLargeTextChange: ((Boolean) -> Unit)? 
                     }
                 }
 
-                val falseWakes = Prefs.falseWakes(ctx)
-                if (falseWakes > 0) {
-                    Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Wrong wakes reported: $falseWakes", color = Mist, fontSize = 13.sp)
-                            Text(
-                                if (Prefs.wakeStrict(ctx)) "Stricter wake matching is on. Say 'wrong wake' to Sona if it happens again."
-                                else "Say 'wrong wake' to Sona. After two reports the wake matching becomes stricter.",
-                                color = Color(0xFF8FB3B8), fontSize = 11.sp
-                            )
-                        }
-                        TextButton(onClick = {
-                            Prefs.resetFalseWakes(ctx)
-                            WakeService.reload(ctx)
-                            refresh++
-                        }) {
-                            Text("Reset", fontSize = 12.sp)
-                        }
-                    }
-                }
-
                 Spacer(Modifier.height(14.dp))
                 Text("Backup", color = Cyan, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                 Text(
-                    "Saves notes, expenses, reminders, names and settings to a file. The API key is never saved. Add a password to lock the file. A plain file is not locked, so keep it private.",
+                    "Saves notes, expenses, reminders, names and settings to a file. Add a password to lock the file. A plain file is not locked, so keep it private.",
                     color = Color(0xFF8FB3B8), fontSize = 11.sp
                 )
                 Spacer(Modifier.height(6.dp))
@@ -492,7 +470,7 @@ fun SettingsDialog(onClose: () -> Unit, onLargeTextChange: ((Boolean) -> Unit)? 
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp)
                 ) {
-                    Text("Permission dashboard")
+                    Text("All permissions")
                 }
 
                 Spacer(Modifier.height(8.dp))

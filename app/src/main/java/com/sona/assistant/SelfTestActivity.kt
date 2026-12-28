@@ -1,7 +1,5 @@
 package com.sona.assistant
 
-import android.content.Intent
-import android.os.Build
 import android.os.Bundle
 import android.speech.SpeechRecognizer
 import androidx.activity.ComponentActivity
@@ -190,8 +188,8 @@ private fun SelfTestScreen(onClose: () -> Unit) {
         }
 
         Section("Voice")
-        CheckRow(Check("Speech input", if (speechIn) "Available" else "No speech service", speechIn))
-        CheckRow(Check("Voice engine", if (voiceReady) "Ready" else "Not ready", voiceReady))
+        CheckRow(Check("Voice input", if (speechIn) "Available" else "Not available", speechIn))
+        CheckRow(Check("Voice output", if (voiceReady) "Ready" else "Not ready", voiceReady))
         Button(
             onClick = {
                 voiceOk = null
@@ -208,8 +206,6 @@ private fun SelfTestScreen(onClose: () -> Unit) {
 
         Section("Assistant")
         CheckRow(Check("AI answers", if (aiReady) "Ready" else "Not ready", if (aiReady) null else false))
-        CheckRow(Check("Questions sent this week", Prefs.aiCallsThisWeek(ctx).toString(), null))
-        CheckRow(Check("Local-only mode", if (Prefs.localOnly(ctx)) "On" else "Off", null))
 
         Section("Phone")
         CheckRow(
@@ -271,7 +267,6 @@ private fun SelfTestScreen(onClose: () -> Unit) {
                 Permissions.canWriteSettings(ctx)
             )
         )
-        CheckRow(Check("Android version", Build.VERSION.RELEASE, null))
 
         Section("More")
         CheckRow(Check("Language", Languages.nameFor(Prefs.language(ctx)), null))
@@ -325,33 +320,9 @@ private fun SelfTestScreen(onClose: () -> Unit) {
         val chosen = Prefs.language(ctx)
         val voiceForLang = SpeechOut.isReady() && SpeechOut.hasVoice(chosen)
         CheckRow(Check("Voice for this language", if (voiceForLang) "Ready" else "Not ready (English will be used)", voiceForLang))
-        Spacer(Modifier.height(12.dp))
-        Button(onClick = { shareReport(ctx) }, shape = RoundedCornerShape(12.dp)) {
-            Text("Share report", fontSize = 13.sp)
-        }
-        Spacer(Modifier.height(4.dp))
-        Text(
-            "Send this to me when something fails.",
-            color = Unknown,
-            fontSize = 11.sp
-        )
-
         Spacer(Modifier.height(10.dp))
         TextButton(onClick = { refresh++ }) { Text("Refresh checks", color = Cyan, fontSize = 13.sp) }
         Spacer(Modifier.height(24.dp))
-    }
-}
-
-private fun shareReport(ctx: android.content.Context) {
-    val text = Report.build(ctx)
-    try {
-        val send = Intent(Intent.ACTION_SEND).apply {
-            type = "text/plain"
-            putExtra(Intent.EXTRA_SUBJECT, "Sona report")
-            putExtra(Intent.EXTRA_TEXT, text)
-        }
-        ctx.startActivity(Intent.createChooser(send, "Share Sona report"))
-    } catch (_: Exception) {
     }
 }
 
