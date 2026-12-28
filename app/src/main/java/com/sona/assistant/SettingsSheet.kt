@@ -422,7 +422,7 @@ fun SettingsDialog(onClose: () -> Unit, onLargeTextChange: ((Boolean) -> Unit)? 
                             Text("Screen control and call hang up", color = Mist, fontSize = 14.sp)
                             Text(
                                 "Optional accessibility agent. Off by default. It taps the End call button when Android blocks a normal hang up. " +
-                                    "It asks yes or cancel before each other action, shows a Stop notice while acting, keeps a local action log, and never acts on " +
+                                    "It runs each action at once, shows a Stop notice while acting, keeps a local action log, and never acts on " +
                                     "banking, payment, password or OTP screens.",
                                 color = Color(0xFF8FB3B8),
                                 fontSize = 11.sp

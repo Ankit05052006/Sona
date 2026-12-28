@@ -13,6 +13,8 @@ object CameraWords {
 
     fun parse(raw: String): CameraMode? {
         val t = raw.lowercase(Locale.US).trim().trimEnd('.', '!', '?')
+        // "photo gallery" and "open gallery" are not camera commands.
+        if (AppMatch.isGallery(raw)) return null
         return when {
             Regex("\\b(selfie|front camera|front cam)\\b").containsMatchIn(t) -> CameraMode.SELFIE
             Regex("\\b(record|shoot|take|capture)\\b.*\\bvideo\\b|\\bvideo camera\\b|\\bvideo recording\\b")

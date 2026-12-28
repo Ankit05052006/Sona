@@ -14,14 +14,15 @@ object AppAliases {
         "insta" to "instagram", "इंस्टा" to "instagram", "इंस्टाग्राम" to "instagram",
         "fb" to "facebook", "फेसबुक" to "facebook",
         "जीमेल" to "gmail", "मैप्स" to "maps", "नक्शा" to "maps",
-        "प्ले स्टोर" to "play store", "गैलरी" to "photos", "कैलकुलेटर" to "calculator",
-        "घड़ी" to "clock", "कैमरा" to "camera"
+        "प्ले स्टोर" to "play store", "कैलकुलेटर" to "calculator",
+        "घड़ी" to "clock", "कैमरा" to "camera", "ক্যামেরা" to "camera"
     )
 }
 
 /** Finds an installed app by the name the phone shows, or by its package name. Pure Kotlin. */
 object AppMatch {
-    private val junk = Regex("[^\\p{L}\\p{N}]+")
+    // Letters, marks (Hindi and Bengali vowel signs) and digits. Other marks become spaces.
+    private val junk = Regex("[^\\p{L}\\p{M}\\p{N}]+")
 
     /** Lowercase words only. */
     fun norm(s: String): String =
@@ -30,12 +31,36 @@ object AppMatch {
     /** Lowercase letters and digits only, so "Free Fire MAX" and "freefire max" match. */
     fun squash(s: String): String = norm(s).replace(" ", "")
 
-    private fun cleanQuery(raw: String): String {
+    /** Spoken aliases keyed by their normal form, so Hindi and Bengali names match too. */
+    private val aliasesByNorm: Map<String, String> =
+        AppAliases.map.mapKeys { norm(it.key) }
+
+    private val galleryWords = listOf("gallery", "galary", "galri", "गैलरी", "গ্যালারি")
+    private val dateTail = Regex(
+        "\\s+(?:on\\s+)?\\d{1,2}(?:st|nd|rd|th)?\\s*" +
+            "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|" +
+            "aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)" +
+            "(?:\\s+\\d{4})?\\s*$"
+    )
+
+    /** "the gallery on 6 december" -> "gallery": a date after the app name does not change the app. */
+    private fun stripDate(raw: String): String = dateTail.replace(raw.trim(), "").trim()
+
+    internal fun cleanQuery(raw: String): String {
         var q = norm(raw)
         if (q.startsWith("the ")) q = q.removePrefix("the ").trim()
         q = q.removeSuffix(" application").removeSuffix(" app").trim()
+        q = stripDate(q)
         if (q.isBlank()) return ""
-        return AppAliases.map[q] ?: q
+        aliasesByNorm[q]?.let { return it }
+        if (galleryWords.any { q.contains(it) }) return "gallery"
+        return q
+    }
+
+    /** True when the spoken app name means the phone gallery, not the camera. */
+    fun isGallery(raw: String): Boolean {
+        val q = norm(raw)
+        return galleryWords.any { q.contains(it) }
     }
 
     private fun distance(a: String, b: String): Int {

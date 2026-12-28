@@ -205,7 +205,7 @@ object ReminderParser {
     }
 }
 
-/** A reminder waiting for the user's answer: morning/evening, or yes/no for delete. */
+/** A reminder waiting for the user's answer: morning or evening. */
 object PendingReminder {
     const val ALL = -1L
 
@@ -218,9 +218,6 @@ object PendingReminder {
             val message: String,
             val editId: Long? = null
         ) : Waiting()
-
-        /** Yes or no before deleting a reminder. [id] is [ALL] for every reminder. */
-        data class ConfirmDelete(val id: Long, val message: String) : Waiting()
     }
 
     @Volatile
@@ -230,10 +227,6 @@ object PendingReminder {
 
     fun askTime(date: LocalDate, hour12: Int, minute: Int, message: String, editId: Long? = null) {
         waiting = Waiting.AskTime(date, hour12, minute, message, editId)
-    }
-
-    fun confirmDelete(id: Long, message: String) {
-        waiting = Waiting.ConfirmDelete(id, message)
     }
 
     fun clear() {

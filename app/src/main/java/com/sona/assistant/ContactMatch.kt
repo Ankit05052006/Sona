@@ -223,8 +223,6 @@ object PendingCall {
         after: List<ToolCall> = emptyList(),
         query: String = ""
     ) {
-        // A contact list never sits beside an old yes or cancel question.
-        PendingConfirm.clear()
         val next = PendingChoice(kind, list, text, lang, before, after, query)
         choice = next
         _choice.value = next

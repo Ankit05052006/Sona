@@ -8,12 +8,11 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Phase 4 and 5: new tools are typed, checked and confirmed like the old ones. */
+/** Phase 4 and 5: new tools are typed and checked like the old ones. */
 class MoreToolsTest {
 
     @After
     fun cleanUp() {
-        PendingConfirm.clear()
         PendingCall.clear()
     }
 
@@ -45,16 +44,6 @@ class MoreToolsTest {
     }
 
     @Test
-    fun customRoutineAsksBeforeItRuns() = runBlocking {
-        val ctx = FakeContext()
-        Prefs.setCustomRoutines(ctx, listOf(CustomRoutine("party mode", listOf("silent"))))
-        val question = CommandRouter.handle(ctx, "party mode", "en-US")
-        assertEquals("Run the routine party mode. Say yes or cancel.", question)
-        assertNotNull(PendingConfirm.get())
-        PendingConfirm.clear()
-    }
-
-    @Test
     fun newToolsAreValidated() {
         assertTrue(ToolRegistry.validate("send_sms", mapOf("contact" to "Mum", "message" to "Hi")) is ToolCheck.Ok)
         assertTrue(ToolRegistry.validate("send_sms", emptyMap()) is ToolCheck.Rejected)
@@ -70,15 +59,14 @@ class MoreToolsTest {
     }
 
     @Test
-    fun newToolsAppearInSchemaAndQuestions() {
+    fun newToolsAppearInSchemaAndDescriptions() {
         val schema = ToolRegistry.jsonSchema()
         listOf("send_sms", "read_calendar", "media_control", "web_answer", "translate", "save_routine")
             .forEach { assertTrue(schema.contains("\"$it\"")) }
         val sms = ToolCall("send_sms", mapOf("contact" to "Mum", "message" to "I'm late"))
-        val q = ToolRegistry.confirmQuestion(listOf(sms))
-        assertTrue(q.contains("text message"))
-        assertTrue(q.contains("I'm late"))
-        assertTrue(q.endsWith("Say yes or cancel."))
+        val text = ToolRegistry.describe(sms)
+        assertTrue(text.contains("text message"))
+        assertTrue(text.contains("I'm late"))
         assertTrue(ToolRegistry.describe(ToolCall("media_control", mapOf("action" to "next")))
             .contains("next track"))
         assertTrue(ToolRegistry.describe(ToolCall("open_camera", mapOf("mode" to "selfie")))
@@ -107,14 +95,14 @@ class MoreToolsTest {
     }
 
     @Test
-    fun smsConfirmQuestionNamesTheContact() {
+    fun smsPlanTextNamesTheContact() {
         val step = PlannedStep.Contact(PendingKind.SMS, "Mum", "98765", "I'm late")
         assertEquals(
-            "Open a text message to Mum with this text typed in: I'm late. Say yes or cancel.",
-            PlanText.confirmQuestion(listOf(step))
+            "Open a text message to Mum with this text typed in: I'm late.",
+            PlanText.describe(step)
         )
         val plain = PlannedStep.Contact(PendingKind.SMS, "Mum", "98765")
-        assertEquals("Open a text message to Mum. Say yes or cancel.", PlanText.confirmQuestion(listOf(plain)))
+        assertEquals("Open a text message to Mum.", PlanText.describe(plain))
     }
 
     @Test

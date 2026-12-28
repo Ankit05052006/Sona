@@ -32,7 +32,7 @@ object Permissions {
         Manifest.permission.RECORD_AUDIO to "Hears your voice and Hey Sona. No recordings are saved.",
         Manifest.permission.CAMERA to "Only used if a camera command needs it. Opening the camera app needs no permission.",
         Manifest.permission.ACCESS_FINE_LOCATION to "Answers where am i from the phone's last known place.",
-        Manifest.permission.CALL_PHONE to "Dials a contact after you say yes. Without it Sona opens the dialer.",
+        Manifest.permission.CALL_PHONE to "Dials a contact at once. Without it Sona opens the dialer.",
         Manifest.permission.ANSWER_PHONE_CALLS to "Ends a call when you say hang up and answers when you ask.",
         Manifest.permission.READ_PHONE_STATE to "Lets Sona know when a call is ringing or active.",
         Manifest.permission.READ_CONTACTS to "Finds the right contact for calls, WhatsApp and text messages.",

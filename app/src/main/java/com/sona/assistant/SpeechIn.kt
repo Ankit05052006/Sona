@@ -106,14 +106,23 @@ class SpeechIn(
         })
 
         val selectedLanguage = Prefs.language(context)
+        // English, Hindi and Bengali are the three main languages. The selected one comes first,
+        // so the recognizer starts there and can switch to the other two when the user changes language.
+        val mainLanguages = listOf("en-IN", "hi-IN", "bn-IN", "en-US")
+        val preferred = ArrayList<String>()
+        preferred.add(selectedLanguage)
+        mainLanguages.forEach { if (it !in preferred) preferred.add(it) }
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, selectedLanguage)
             putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.packageName)
+            // Let the recognizer switch between the preferred languages while listening.
+            putExtra("android.speech.extra.LANGUAGE_SWITCH_ALLOWED", true)
+            putExtra("android.speech.extra.LANGUAGE_SWITCH_MAX_DELAY", 1500)
             // Android 13+ can pick the spoken language itself from this preferred list.
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, arrayListOf(selectedLanguage))
-                putExtra(RecognizerIntent.EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE, true)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, preferred)
+                putExtra(RecognizerIntent.EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE, false)
                 // Tell the recognizer which commands and app names to expect.
                 putStringArrayListExtra(
                     RecognizerIntent.EXTRA_BIASING_STRINGS,
@@ -121,6 +130,10 @@ class SpeechIn(
                 )
             }
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            // Finish listening fast when the user stops talking.
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 600L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 350L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 800L)
             if (useOnDevice || Prefs.preferOfflineSpeech(context)) {
                 putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
             }

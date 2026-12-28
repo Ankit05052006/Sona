@@ -1,4 +1,4 @@
-▁HE Y ▁SO N A :4.0 #0.08
-▁SO N A :4.0 #0.06
-▁O K ▁SO N A :3.5 #0.08
-▁OKAY ▁SO N A :3.5 #0.08
+▁HE Y ▁SO N A :5.0 #0.05
+▁SO N A :5.0 #0.04
+▁O K ▁SO N A :4.5 #0.05
+▁OKAY ▁SO N A :4.5 #0.05

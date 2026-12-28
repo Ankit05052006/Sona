@@ -13,6 +13,26 @@ import javax.crypto.spec.SecretKeySpec
 
 /** Pure helpers for the ten improvements. Unit-tested without Android. */
 
+/** Removes markdown, code fences and bracket words before Sona shows or speaks a reply. */
+object ReplyText {
+    fun clean(text: String): String {
+        var s = text
+        // Code blocks and inline code.
+        s = s.replace(Regex("```[\\s\\S]*?```"), " ")
+        s = s.replace(Regex("`([^`]*)`"), "$1")
+        // Markdown links and images.
+        s = s.replace(Regex("!\\[[^\\]]*\\]\\([^)]*\\)"), " ")
+        s = s.replace(Regex("\\[([^\\]]*)\\]\\([^)]*\\)"), "$1")
+        // Remove every bracket mark but keep the words inside, so no bracket reaches the voice.
+        s = s.replace(Regex("[\\[\\]{}<>]"), " ")
+        // Markdown marks and rule lines.
+        s = s.replace(Regex("[*_#~|]"), " ")
+        s = s.replace(Regex("\\s+"), " ").trim()
+        // A removed bracket must not leave a space before a full stop or comma.
+        return s.replace(Regex("\\s+([.,!?;:])"), "$1").trim()
+    }
+}
+
 object AiErrorText {
     /** Turns a raw network or API error into a short, clear sentence with its own reason. */
     fun friendly(raw: String): String {
@@ -129,7 +149,28 @@ object MixedLanguage {
         Rule(Regex("^gaana\\s+(?:bajao|chalao)\\s+(.+)$", RegexOption.IGNORE_CASE), "play $1"),
         Rule(Regex("^(?:kya kar sakte ho|kya kar sakti ho|madad chahiye)$", RegexOption.IGNORE_CASE), "what can you do"),
         Rule(Regex("^(?:dhanyavaad|shukriya|thank u)$", RegexOption.IGNORE_CASE), "thank you"),
-        Rule(Regex("^(?:namaste|namaskar)$", RegexOption.IGNORE_CASE), "hello")
+        Rule(Regex("^(?:namaste|namaskar)$", RegexOption.IGNORE_CASE), "hello"),
+        // Hindi commands.
+        Rule(Regex("^(?:गैलरी|फ़ोटो गैलरी|फोटो गैलरी)\\s+(?:खोलो|खोल दो|दिखाओ|खोलिए)$"), "open gallery"),
+        Rule(Regex("^(?:कैमरा|कैमरा ऐप)\\s+(?:खोलो|खोल दो|चालू करो)$"), "open camera"),
+        Rule(Regex("^(?:समय क्या है|कितने बजे हैं|कितना समय हुआ)$"), "what time is it"),
+        Rule(Regex("^(?:आज की तारीख|आज कौन सी तारीख है|आज क्या दिन है)$"), "what is the date"),
+        Rule(Regex("^(?:टॉर्च|फ्लैशलाइट)\\s+(?:जलाओ|चालू करो|ऑन करो)$"), "flashlight on"),
+        Rule(Regex("^(?:टॉर्च|फ्लैशलाइट)\\s+(?:बंद करो|बुझाओ|ऑफ करो)$"), "flashlight off"),
+        Rule(Regex("^(?:आवाज़|वॉल्यूम)\\s+(?:बढ़ाओ|बढ़ा दो)$"), "volume up"),
+        Rule(Regex("^(?:आवाज़|वॉल्यूम)\\s+(?:कम करो|घटाओ)$"), "volume down"),
+        Rule(Regex("^(?:मौसम कैसा है|आज का मौसम)$"), "weather"),
+        // Bengali commands.
+        Rule(Regex("^(?:গ্যালারি|ফটো গ্যালারি|ছবির গ্যালারি)\\s+(?:খোলো|খুলে দাও|দেখাও|খুলুন)$"), "open gallery"),
+        Rule(Regex("^(?:ক্যামেরা|ক্যামেরা অ্যাপ)\\s+(?:খোলো|খুলে দাও|চালু করো)$"), "open camera"),
+        Rule(Regex("^(?:সময় কত|কয়টা বাজে|এখন কয়টা বাজে)$"), "what time is it"),
+        Rule(Regex("^(?:আজকের তারিখ|আজ কী তারিখ|আজ কী দিন)$"), "what is the date"),
+        Rule(Regex("^(?:টর্চ|ফ্ল্যাশলাইট)\\s+(?:জ্বালাও|চালু করো|অন করো)$"), "flashlight on"),
+        Rule(Regex("^(?:টর্চ|ফ্ল্যাশলাইট)\\s+(?:নেভাও|বন্ধ করো|অফ করো)$"), "flashlight off"),
+        Rule(Regex("^(?:ভলিউম|আওয়াজ)\\s+(?:বাড়াও|বাড়িয়ে দাও)$"), "volume up"),
+        Rule(Regex("^(?:ভলিউম|আওয়াজ)\\s+(?:কমাও|কমিয়ে দাও)$"), "volume down"),
+        Rule(Regex("^(?:আবহাওয়া কেমন|আজকের আবহাওয়া)$"), "weather"),
+        Rule(Regex("^(?:বন্ধু|নমস্কার)$"), "hello")
     )
 
     /** Returns an English command for common mixed Hindi-English phrases, or null. */

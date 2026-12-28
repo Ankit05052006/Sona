@@ -300,7 +300,6 @@ private fun SonaScreen(
     val heard by Sona.heard.collectAsState()
     val notice by Sona.notice.collectAsState()
     val refused by Sona.licenceRefused.collectAsState()
-    val confirmQuestion by PendingConfirm.question.collectAsState()
     val contactChoice by PendingCall.choiceFlow.collectAsState()
     val context = LocalContext.current
     var simple by remember { mutableStateOf(Prefs.simpleMode(context)) }
@@ -373,32 +372,6 @@ private fun SonaScreen(
         if (refused) {
             Spacer(Modifier.height(10.dp))
             LicenceNotice(id = Install.id(context), onClose = { Sona.clearLicenceRefused() })
-        }
-
-        if (confirmQuestion != null) {
-            Spacer(Modifier.height(10.dp))
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = InkSoft,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(Modifier.padding(12.dp)) {
-                    Text(confirmQuestion.orEmpty(), color = Mist, fontSize = 13.sp)
-                    Spacer(Modifier.height(6.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(
-                            onClick = { Sona.submit("yes") },
-                            shape = RoundedCornerShape(10.dp),
-                            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp)
-                        ) {
-                            Text("Yes", fontSize = 13.sp)
-                        }
-                        TextButton(onClick = { Sona.submit("cancel") }) {
-                            Text("Cancel", color = Mist, fontSize = 13.sp)
-                        }
-                    }
-                }
-            }
         }
 
         contactChoice?.let { choice ->

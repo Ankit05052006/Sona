@@ -9,16 +9,11 @@ import android.provider.CalendarContract
 import android.provider.Settings
 import android.util.Log
 import android.view.KeyEvent
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import java.net.HttpURLConnection
-import java.net.URL
-import java.net.URLEncoder
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 
-/** Phase 4 actions: calendar, media keys, SMS compose, brightness, web answers. */
+/** Phase 4 actions: calendar, media keys, SMS compose, brightness. */
 object MoreActions {
     private const val TAG = "SonaMore"
 
@@ -151,38 +146,6 @@ object MoreActions {
         } catch (e: Exception) {
             Log.w(TAG, "brightness failed", e)
             FaultText.actionFailed("change the brightness", e)
-        }
-    }
-
-    // ---- web answers with sources ----
-
-    suspend fun webAnswer(c: Context, query: String): String = withContext(Dispatchers.IO) {
-        val q = query.trim()
-        if (q.isBlank()) return@withContext "What should I look up?"
-        if (Prefs.localOnly(c)) return@withContext "Local-only mode is on, so I cannot search the web."
-        val raw = try {
-            val address = "https://api.duckduckgo.com/?q=" +
-                URLEncoder.encode(q, "UTF-8") +
-                "&format=json&no_html=1&skip_disambig=1"
-            val conn = (URL(address).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 8000
-                readTimeout = 10000
-                setRequestProperty("User-Agent", "SonaAssistant")
-            }
-            try {
-                conn.inputStream.bufferedReader().use { it.readText() }
-            } finally {
-                conn.disconnect()
-            }
-        } catch (e: Exception) {
-            Log.w(TAG, "web answer failed", e)
-            return@withContext "I could not reach the web. Reason: " + FaultText.cause(e)
-        }
-        val result = WebAnswer.parseJson(raw)
-        if (result == null) {
-            "I did not find a quick answer for $q. Say search $q to open the web."
-        } else {
-            WebAnswer.format(result)
         }
     }
 

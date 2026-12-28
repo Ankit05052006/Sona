@@ -26,9 +26,9 @@ class ScreenTextTest {
     }
 
     @Test
-    fun confirmationAndDescription() {
-        assertEquals("Tap Send. Say yes or cancel.", ScreenText.confirmQuestion(ScreenCmd.Tap("Send")))
-        assertEquals("Scroll down. Say yes or cancel.", ScreenText.confirmQuestion(ScreenCmd.ScrollDown))
+    fun descriptionNamesTheAction() {
+        assertEquals("Tap Send.", ScreenText.describe(ScreenCmd.Tap("Send")))
+        assertEquals("Scroll down.", ScreenText.describe(ScreenCmd.ScrollDown))
         assertEquals("Go back.", ScreenText.describe(ScreenCmd.Back))
     }
 }

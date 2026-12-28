@@ -18,7 +18,6 @@ class NotifyLocalOnlyTest {
     @After
     fun cleanUp() {
         Prefs.setLocalOnly(ctx, false)
-        PendingConfirm.clear()
         PendingCall.clear()
     }
 
@@ -48,7 +47,6 @@ class NotifyLocalOnlyTest {
         localOnly(true)
         val reply = CommandRouter.handle(ctx, "reply to Mum saying I am late", "en-US")
         assertEquals(NotifyRules.LOCAL_ONLY_REPLY, reply)
-        assertNull(PendingConfirm.get())
     }
 
     @Test
@@ -66,7 +64,6 @@ class NotifyLocalOnlyTest {
             "en-US"
         )
         assertEquals(NotifyRules.LOCAL_ONLY_REPLY, reply)
-        assertNull(PendingConfirm.get())
     }
 
     @Test
@@ -77,6 +74,5 @@ class NotifyLocalOnlyTest {
             NotifyStore.NEED_ACCESS,
             CommandRouter.handle(ctx, "reply to Mum saying I am late", "en-US")
         )
-        assertNull(PendingConfirm.get())
     }
 }

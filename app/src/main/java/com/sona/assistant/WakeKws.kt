@@ -33,10 +33,10 @@ object WakeKws {
     )
 
     val keywordLines: List<String> = listOf(
-        "▁HE Y ▁SO N A :4.0 #0.08",
-        "▁SO N A :4.0 #0.06",
-        "▁O K ▁SO N A :3.5 #0.08",
-        "▁OKAY ▁SO N A :3.5 #0.08"
+        "▁HE Y ▁SO N A :5.0 #0.05",
+        "▁SO N A :5.0 #0.04",
+        "▁O K ▁SO N A :4.5 #0.05",
+        "▁OKAY ▁SO N A :4.5 #0.05"
     )
 
     val bargeKeywordLines: List<String> = listOf("▁HE Y ▁SO N A :4.0 #0.12")
@@ -90,7 +90,6 @@ object WakeKws {
 
     const val TARGET_RMS = 0.06f
     const val MAX_GAIN = 8f
-    const val BASE_GAIN = 2.5f
     private const val MIN_SPEECH_RMS = 0.0008f
     private const val NOISE_FLOOR_START = 0.004f
     private const val SPEECH_GATE = 2.0f
@@ -141,8 +140,6 @@ object WakeKws {
             out[i] = v / 32768f
         }
     }
-
-    fun effectiveGain(adaptiveGain: Float): Float = (adaptiveGain * BASE_GAIN).coerceAtMost(MAX_GAIN * BASE_GAIN)
 
     fun modelPresent(c: Context): Boolean = try {
         val files = c.assets.list(DIR)?.toSet().orEmpty()

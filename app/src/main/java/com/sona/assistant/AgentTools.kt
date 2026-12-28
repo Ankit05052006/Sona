@@ -22,10 +22,7 @@ data class ToolSpec(
     val params: List<ToolParam>,
     val permission: String,
     val risk: RiskLevel
-) {
-    /** True when the user must confirm before Sona runs this tool. */
-    val needsConfirm: Boolean get() = risk != RiskLevel.LOW
-}
+)
 
 data class ToolCall(val name: String, val args: Map<String, String>)
 
@@ -110,7 +107,7 @@ object ToolRegistry {
         ToolSpec("joke", "Tell a joke.", emptyList(), PERM_NONE, RiskLevel.LOW),
         ToolSpec("calculate", "Work out a sum, percentage or conversion.",
             listOf(t("expression", "For example 12 + 8 or 15% of 200.")), PERM_NONE, RiskLevel.LOW),
-        ToolSpec("web_search", "Open a web search.",
+        ToolSpec("web_search", "Answer a question with the AI model and show the answer in the app.",
             listOf(t("query", "Words to search for.")), PERM_NONE, RiskLevel.LOW),
         ToolSpec("navigate", "Open a map to a place.",
             listOf(t("place", "Place name or address.")), PERM_NONE, RiskLevel.LOW),
@@ -160,7 +157,7 @@ object ToolRegistry {
         ToolSpec("list_routines", "List the saved routines.", emptyList(), PERM_NONE, RiskLevel.LOW),
         ToolSpec("delete_routine", "Delete a routine the user made.",
             listOf(t("name", "Routine name.")), PERM_NONE, RiskLevel.HIGH),
-        ToolSpec("web_answer", "Look up a quick fact on the web and give the source.",
+        ToolSpec("web_answer", "Answer a fact question with the AI model and show the answer in the app.",
             listOf(t("query", "Words to look up.")), PERM_NONE, RiskLevel.LOW),
         ToolSpec("translate", "Translate a short text into a language.",
             listOf(t("text", "Text to translate."),
@@ -299,13 +296,6 @@ object ToolRegistry {
             "translate" -> "Translate ${a["text"].orEmpty()} into ${a["language"].orEmpty()}."
             else -> call.name.replace('_', ' ').replaceFirstChar { it.titlecase(Locale.US) } + "."
         }
-    }
-
-    /** The spoken and shown question for a yes or cancel. */
-    fun confirmQuestion(calls: List<ToolCall>): String {
-        if (calls.isEmpty()) return "Say yes or cancel."
-        if (calls.size == 1) return describe(calls[0]) + " Say yes or cancel."
-        return "I will do this: " + calls.joinToString(" ") { describe(it) } + " Say yes or cancel."
     }
 
     private fun esc(text: String): String = text

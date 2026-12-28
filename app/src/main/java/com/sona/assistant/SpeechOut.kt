@@ -82,7 +82,9 @@ object SpeechOut {
     fun hasVoice(tag: String): Boolean {
         val engine = tts ?: return false
         if (!ready) return false
-        return available(engine, Locale.forLanguageTag(tag))
+        val loc = Locale.forLanguageTag(tag)
+        if (available(engine, loc)) return true
+        return loc.language.isNotBlank() && available(engine, Locale(loc.language))
     }
 
     private fun available(engine: TextToSpeech, loc: Locale): Boolean =
@@ -101,7 +103,14 @@ object SpeechOut {
 
     private fun applyLocale() {
         val engine = tts ?: return
-        engine.language = if (available(engine, locale)) locale else Locale.US
+        val tag = locale.language
+        val pick = when {
+            available(engine, locale) -> locale
+            tag.isNotBlank() && available(engine, Locale(tag)) -> Locale(tag)
+            available(engine, Locale.forLanguageTag("en-IN")) -> Locale.forLanguageTag("en-IN")
+            else -> Locale.US
+        }
+        engine.language = pick
     }
 
     /** Speaks with the default voice from Settings. */
@@ -227,7 +236,8 @@ object SpeechOut {
 
     /** Queues one sentence for speaking. False when streaming is off or the engine is not ready. */
     fun appendStream(text: String): Boolean {
-        if (text.isBlank()) return false
+        val clean = ReplyText.clean(text)
+        if (clean.isBlank()) return false
         val id: String
         synchronized(this) {
             if (!streamActive) return false
@@ -249,7 +259,7 @@ object SpeechOut {
                 engine.setPitch(VoiceOptions.effectivePitch(whisper))
             } catch (_: Exception) {
             }
-            if (engine.speak(text, TextToSpeech.QUEUE_ADD, params, id) != TextToSpeech.SUCCESS) {
+            if (engine.speak(clean, TextToSpeech.QUEUE_ADD, params, id) != TextToSpeech.SUCCESS) {
                 removeStreamId(id)
             }
         }
@@ -325,7 +335,12 @@ object SpeechOut {
             val params = android.os.Bundle().apply {
                 putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, VoiceOptions.volume(whisper))
             }
-            if (engine.speak(text, TextToSpeech.QUEUE_FLUSH, params, id) == TextToSpeech.SUCCESS) return
+            val clean = ReplyText.clean(text)
+            if (clean.isBlank()) {
+                finish(true)
+                return
+            }
+            if (engine.speak(clean, TextToSpeech.QUEUE_FLUSH, params, id) == TextToSpeech.SUCCESS) return
             finish(false)
             return
         }

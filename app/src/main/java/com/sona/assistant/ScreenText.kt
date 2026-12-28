@@ -41,5 +41,4 @@ object ScreenText {
         ScreenCmd.Home -> "Go to the home screen."
     }
 
-    fun confirmQuestion(cmd: ScreenCmd): String = describe(cmd) + " Say yes or cancel."
 }

@@ -23,6 +23,11 @@ class CameraWordsTest {
         assertNull(CameraWords.parse("play a video"))
         assertNull(CameraWords.parse("volume up"))
         assertNull(CameraWords.parse("open Gmail"))
+        // A gallery command must not open the camera.
+        assertNull(CameraWords.parse("open the gallery on 6 december"))
+        assertNull(CameraWords.parse("open photo gallery on 6 december"))
+        assertNull(CameraWords.parse("गैलरी खोलो"))
+        assertNull(CameraWords.parse("গ্যালারি খোলো"))
     }
 
     @Test

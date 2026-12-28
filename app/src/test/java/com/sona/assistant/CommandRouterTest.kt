@@ -109,42 +109,33 @@ class CommandRouterTest {
     }
 
     @Test
-    fun spokenDeleteAsksThenDeletes() = runBlocking {
+    fun spokenDeleteDeletesAtOnce() = runBlocking {
         CommandRouter.handle(ctx, "remind me at 7 pm to call home", "en-US")
-        val ask = CommandRouter.handle(ctx, "delete reminder 1", "en-US")
-        assertTrue(ask!!.startsWith("Delete reminder: "))
-        assertTrue(ask.contains("Call home"))
-        assertTrue(ask.endsWith("Say yes or cancel."))
-        val done = CommandRouter.handle(ctx, "yes", "en-US")
+        val done = CommandRouter.handle(ctx, "delete reminder 1", "en-US")
         assertEquals("Deleted reminder: Call home.", done)
         assertTrue(Reminders.all(ctx).isEmpty())
     }
 
     @Test
-    fun spokenDeleteCanBeCancelled() = runBlocking {
+    fun spokenDeleteNeedsNoYesAnswer() = runBlocking {
         CommandRouter.handle(ctx, "remind me at 7 pm to call home", "en-US")
         CommandRouter.handle(ctx, "delete reminder 1", "en-US")
-        assertEquals("Kept it.", CommandRouter.handle(ctx, "no", "en-US"))
-        assertEquals(1, Reminders.all(ctx).size)
+        assertTrue(Reminders.all(ctx).isEmpty())
     }
 
     @Test
-    fun spokenDeleteByText() = runBlocking {
+    fun spokenDeleteByTextDeletesAtOnce() = runBlocking {
         CommandRouter.handle(ctx, "remind me at 7 pm to call home", "en-US")
         CommandRouter.handle(ctx, "remind me at 8 pm to pay rent", "en-US")
-        val ask = CommandRouter.handle(ctx, "delete reminder to pay rent", "en-US")
-        assertTrue(ask!!.startsWith("Delete reminder: "))
-        assertTrue(ask.contains("Pay rent"))
-        CommandRouter.handle(ctx, "yes", "en-US")
+        assertEquals("Deleted reminder: Pay rent.", CommandRouter.handle(ctx, "delete reminder to pay rent", "en-US"))
         assertEquals(listOf("Call home"), Reminders.all(ctx).map { it.message })
     }
 
     @Test
-    fun spokenDeleteAll() = runBlocking {
+    fun spokenDeleteAllDeletesAtOnce() = runBlocking {
         CommandRouter.handle(ctx, "remind me at 7 pm to call home", "en-US")
         CommandRouter.handle(ctx, "remind me at 8 pm to pay rent", "en-US")
-        assertEquals("Delete all 2 reminders? Say yes or cancel.", CommandRouter.handle(ctx, "delete all reminders", "en-US"))
-        assertEquals("Deleted all reminders.", CommandRouter.handle(ctx, "yes", "en-US"))
+        assertEquals("Deleted all reminders.", CommandRouter.handle(ctx, "delete all reminders", "en-US"))
         assertTrue(Reminders.all(ctx).isEmpty())
     }
 

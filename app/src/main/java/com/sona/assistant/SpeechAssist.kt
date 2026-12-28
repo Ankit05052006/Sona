@@ -5,7 +5,7 @@ import android.speech.SpeechRecognizer
 /** Speech input helpers: word hints and clear error reasons. */
 object SpeechAssist {
     private val commandPhrases = listOf(
-        "Hey Sona", "call", "dial", "open", "WhatsApp", "camera", "flashlight", "torch",
+        "Hey Sona", "call", "dial", "open", "WhatsApp", "camera", "gallery", "flashlight", "torch",
         "alarm", "timer", "reminder", "play", "pause", "resume", "next track",
         "previous track", "weather", "volume up", "volume down", "battery", "screenshot",
         "settings", "calendar", "notes", "calculator", "YouTube", "YouTube Music",

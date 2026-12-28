@@ -100,7 +100,7 @@ class ScreenAgentService : AccessibilityService() {
         @Volatile
         private var instance: ScreenAgentService? = null
 
-        /** Called by [ScreenAgent] after the user confirmed the action. */
+        /** Called by [ScreenAgent] when the action runs. */
         @JvmStatic
         fun runCommand(c: Context, raw: String): String {
             val service = instance ?: return "Turn on Sona screen control in Accessibility settings first."

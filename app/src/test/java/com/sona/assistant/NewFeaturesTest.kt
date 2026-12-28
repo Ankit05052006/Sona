@@ -35,9 +35,20 @@ class NewFeaturesTest {
     }
 
     @Test
+    fun replyTextRemovesBracketsAndMarkdown() {
+        assertEquals("Delhi is the capital of India.", ReplyText.clean("**Delhi** is the capital of India."))
+        assertEquals("The answer is 4.", ReplyText.clean("The answer is [4]."))
+        assertEquals("The word sona works.", ReplyText.clean("The word `sona` works."))
+        assertEquals("No brackets left.", ReplyText.clean("No {brackets} [left]."))
+    }
+
+    @Test
     fun mixedHindiEnglishCommandsBecomeEnglish() {
         assertEquals("call Ritam", MixedLanguage.normalize("call karo Ritam"))
         assertEquals("call Ritam", MixedLanguage.normalize("Ritam ko phone karo"))
+        assertEquals("open gallery", MixedLanguage.normalize("गैलरी खोलो"))
+        assertEquals("open camera", MixedLanguage.normalize("ক্যামেরা খোলো"))
+        assertEquals("open gallery", MixedLanguage.normalize("গ্যালারি খোলো"))
         assertEquals("what time is it", MixedLanguage.normalize("kitne baje hain?"))
         assertEquals("weather", MixedLanguage.normalize("aaj ka mausam"))
         assertEquals("battery", MixedLanguage.normalize("battery kitni hai"))

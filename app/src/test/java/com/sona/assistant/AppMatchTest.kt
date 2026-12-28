@@ -63,4 +63,20 @@ class AppMatchTest {
         assertEquals(AppEntry("Free Fire MAX", "com.example.freefiremax"),
             AppMatch.pick("com.example.freefiremax", installed))
     }
+
+    @Test
+    fun galleryWithADateOpensGalleryNotCamera() {
+        val installed = listOf(
+            AppEntry("Camera", "com.example.camera"),
+            AppEntry("Gallery", "com.example.gallery")
+        )
+        assertEquals(AppEntry("Gallery", "com.example.gallery"),
+            AppMatch.pick("the gallery on 6 December", installed))
+        assertEquals(AppEntry("Gallery", "com.example.gallery"),
+            AppMatch.pick("open photo gallery on 6 december", installed))
+        assertTrue(AppMatch.isGallery("gallery on 6 december"))
+        assertTrue(AppMatch.isGallery("गैलरी"))
+        assertTrue(AppMatch.isGallery("গ্যালারি"))
+        assertFalse(AppMatch.isGallery("camera"))
+    }
 }

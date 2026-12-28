@@ -397,22 +397,23 @@ object Actions {
             is ContactResolution.Failed -> r.reply
         }
 
-    /** Finds the contact and asks once to open WhatsApp with the text typed in. Sona never sends it. */
+    /** Finds the contact and opens WhatsApp with the text typed in at once. Sona never sends it. */
     fun whatsappMessage(c: Context, who: String, message: String, lang: String? = null): String {
         val text = message.trim()
         val kind = PendingKind.WHATSAPP_CHAT
         return when (val r = resolveContact(c, who, kind, text, lang)) {
-            is ContactResolution.Found -> PendingConfirm.askContact(kind, r.name, r.number, text, lang)
+            is ContactResolution.Found -> openWhatsAppChat(c, r.name, r.number, text = text)
             is ContactResolution.Asked -> r.reply
             is ContactResolution.Failed -> r.reply
         }
     }
 
-    /** Finds the contact and asks once to open the chat. Cannot start a WhatsApp call. */
+    /** Finds the contact and opens the chat at once. Cannot start a WhatsApp call. */
     fun whatsappChat(c: Context, who: String, announceCall: Boolean = false, lang: String? = null): String {
         val kind = if (announceCall) PendingKind.WHATSAPP_CALL else PendingKind.WHATSAPP_CHAT
         return when (val r = resolveContact(c, who, kind, "", lang)) {
-            is ContactResolution.Found -> PendingConfirm.askContact(kind, r.name, r.number, "", lang)
+            is ContactResolution.Found ->
+                openWhatsAppChat(c, r.name, r.number, announceCall = announceCall)
             is ContactResolution.Asked -> r.reply
             is ContactResolution.Failed -> r.reply
         }
@@ -593,12 +594,7 @@ object Actions {
         return launch(c, intent, "Opening $which settings. Android does not let me switch it on my own.", "I could not open settings.")
     }
 
-    // ---- search ----
-
-    fun webSearch(c: Context, query: String): String {
-        val intent = Intent(Intent.ACTION_WEB_SEARCH).putExtra(SearchManager.QUERY, query)
-        return launch(c, intent, "Searching for $query.", "I could not open the browser.")
-    }
+    // ---- maps ----
 
     fun navigate(c: Context, place: String): String {
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(place)))

@@ -59,34 +59,6 @@ object LocalPlan {
         }
     }
 
-    /** The question for a risky local sentence. Null when no confirmation is needed. */
-    fun confirmQuestion(raw: String): String? {
-        val text = raw.trim()
-        if (ReminderParser.isExpense(text)) {
-            val amount = ReminderParser.expenseAmount(text) ?: return null
-            val item = ReminderParser.expenseItem(text)
-            return "Log ${plainNumber(amount)} rupees for $item? Say yes or cancel."
-        }
-        val cmd = PhraseMatcher.match(text) ?: return null
-        // Calls and messages confirm after the contact is chosen (see Actions.resolveContact).
-        return when (cmd.kind) {
-            CommandKind.ANSWER_CALL -> "Answer the call? Say yes or cancel."
-            // Hang up runs at once: the user already gave a clear command.
-            CommandKind.END_CALL -> null
-            CommandKind.BLOCK ->
-                if (cmd.arg.isBlank()) null
-                else "Block calls that start with ${digits(cmd.arg)}? Say yes or cancel."
-            CommandKind.UNBLOCK ->
-                if (cmd.arg.isBlank()) null
-                else "Unblock ${digits(cmd.arg)}? Say yes or cancel."
-            CommandKind.UNBLOCK_ALL -> "Unblock all numbers? Say yes or cancel."
-            CommandKind.BLOCK_UNKNOWN -> "Reject calls from unknown numbers? Say yes or cancel."
-            CommandKind.SILENT -> "Switch the phone to silent? Say yes or cancel."
-            CommandKind.RINGER_ON -> "Turn the ringer on? Say yes or cancel."
-            else -> null
-        }
-    }
-
     private fun fromCommand(cmd: Command): ToolCall? {
         val a = cmd.arg
         return when (cmd.kind) {

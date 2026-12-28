@@ -16,35 +16,15 @@ object CommandRouter {
     suspend fun handle(
         c: Context,
         raw: String,
-        answerLang: String? = null,
-        confirmed: Boolean = false
+        answerLang: String? = null
     ): String? = withContext(Dispatchers.IO) {
-        // A yes or no answer to a waiting confirmation.
-        val waitingAction = PendingConfirm.get()
-        if (waitingAction != null) {
-            val answer = raw.trim()
-            if (PendingConfirm.isYes(answer)) {
-                PendingConfirm.clear()
-                return@withContext when (waitingAction) {
-                    is PendingAction.Phrase ->
-                        handle(c, waitingAction.raw, waitingAction.lang ?: answerLang, confirmed = true)
-                    is PendingAction.Steps ->
-                        Agent.executePlanned(c, waitingAction.steps, waitingAction.lang ?: answerLang)
-                }
-            }
-            if (PendingConfirm.isNo(answer)) {
-                PendingConfirm.clear()
-                return@withContext "Cancelled."
-            }
-            PendingConfirm.clear()
-        }
         val replyLang = answerLang ?: LocalText.replyLanguage(c)
         // The user is answering "which contact?". Check that first.
         val waiting = PendingCall.get()
         if (waiting != null) {
             when (val decision = CallChoice.decide(raw, waiting.options)) {
                 is CallDecision.Dial -> {
-                    // The contact is chosen now. Confirm once, then call or open the chat.
+                    // The contact is chosen now. Call or open the chat at once.
                     val chosen = decision.option
                     PendingCall.clear()
                     return@withContext Agent.continueAfterChoice(
@@ -58,7 +38,7 @@ object CommandRouter {
                 null -> PendingCall.clear()
             }
         }
-        // The user is answering a reminder question: morning/evening, or yes/no for delete.
+        // The user is answering a reminder question: morning or evening.
         val waitingReminder = PendingReminder.get()
         if (waitingReminder != null) {
             when (waitingReminder) {
@@ -88,26 +68,6 @@ object CommandRouter {
                         return@withContext ReminderParser.replyText(at, waitingReminder.message, now)
                     }
                     PendingReminder.clear()
-                }
-                is PendingReminder.Waiting.ConfirmDelete -> {
-                    val t = raw.trim()
-                    when {
-                        YES.containsMatchIn(t) -> {
-                            PendingReminder.clear()
-                            if (waitingReminder.id == PendingReminder.ALL) {
-                                val failed = Reminders.all(c).count { !Reminders.delete(c, it.id) }
-                                return@withContext if (failed > 0) DELETE_FAILED else "Deleted all reminders."
-                            }
-                            val old = Reminders.all(c).firstOrNull { it.id == waitingReminder.id }
-                            if (!Reminders.delete(c, waitingReminder.id)) return@withContext DELETE_FAILED
-                            return@withContext if (old != null) "Deleted reminder: ${old.message}." else "Deleted."
-                        }
-                        NO.containsMatchIn(t) -> {
-                            PendingReminder.clear()
-                            return@withContext "Kept it."
-                        }
-                        else -> PendingReminder.clear()
-                    }
                 }
             }
         }
@@ -174,7 +134,7 @@ object CommandRouter {
             ReminderCommands.parse(raw)?.let { cmd ->
                 return when (cmd) {
                     is ReminderCommand.ListAll -> listReminders(c)
-                    is ReminderCommand.Delete -> if (confirmed) performDelete(c, cmd) else beginDelete(c, cmd)
+                    is ReminderCommand.Delete -> performDelete(c, cmd)
                     is ReminderCommand.Edit -> beginEdit(c, cmd)
                 }
             }
@@ -227,23 +187,12 @@ object CommandRouter {
             }
             // ---- Phase 4: more abilities (local first) ----
             CalendarPlan.parseAdd(raw)?.let { event ->
-                if (!confirmed) {
-                    val q = "Add \"${event.title}\" to your calendar at " +
-                        CalendarPlan.describeWhen(event.at) + "? Say yes or cancel."
-                    PendingConfirm.ask(q, PendingAction.Phrase(raw, answerLang))
-                    return q
-                }
                 return MoreActions.calendarAdd(c, event)
             }
             CalendarPlan.parseQuery(raw)?.let { ask ->
                 return MoreActions.calendarRead(c, ask)
             }
             BrightnessWords.parse(raw)?.let { cmd ->
-                if (!confirmed) {
-                    val q = "Change the screen brightness? Say yes or cancel."
-                    PendingConfirm.ask(q, PendingAction.Phrase(raw, answerLang))
-                    return q
-                }
                 return MoreActions.brightness(c, cmd)
             }
             MediaRules.parse(raw)?.let { key ->
@@ -259,41 +208,22 @@ object CommandRouter {
             NotifyRules.parseReply(raw)?.let { reply ->
                 // Local-only mode blocks replies before any notification is read or shown.
                 if (Prefs.localOnly(c)) return NotifyRules.LOCAL_ONLY_REPLY
-                if (!confirmed) {
-                    if (!NotifyStore.available()) return NotifyStore.NEED_ACCESS
-                    val target = NotifyStore.findItem(reply.who)
-                        ?: return "I did not find a notification from ${reply.who}."
-                    val name = target.title.ifBlank { target.app }
-                    if (reply.text.isBlank()) return "What should I reply to $name?"
-                    if (!target.canReply) {
-                        return "That notification has no reply button, so I cannot reply to it."
-                    }
-                    val q = "Reply to $name on ${target.app}: ${reply.text}. Say yes or cancel."
-                    PendingConfirm.ask(q, PendingAction.Phrase(raw, answerLang))
-                    return q
+                if (!NotifyStore.available()) return NotifyStore.NEED_ACCESS
+                val target = NotifyStore.findItem(reply.who)
+                    ?: return "I did not find a notification from ${reply.who}."
+                val name = target.title.ifBlank { target.app }
+                if (reply.text.isBlank()) return "What should I reply to $name?"
+                if (!target.canReply) {
+                    return "That notification has no reply button, so I cannot reply to it."
                 }
                 return NotifyStore.reply(c, reply.who, reply.text)
             }
             CustomRoutines.parseCreate(raw)?.let { routine ->
-                if (!confirmed) {
-                    val q = "Save routine ${routine.name} with ${routine.steps.size} step(s)? Say yes or cancel."
-                    PendingConfirm.ask(q, PendingAction.Phrase(raw, answerLang))
-                    return q
-                }
                 val saved = CustomRoutines.add(Prefs.customRoutines(c), routine)
                 Prefs.setCustomRoutines(c, saved)
                 return "Saved routine ${routine.name}."
             }
             CustomRoutines.parseDelete(raw)?.let { name ->
-                if (!confirmed) {
-                    if (Prefs.customRoutines(c).none {
-                            ContactMatch.norm(it.name) == ContactMatch.norm(name)
-                        }
-                    ) return "I did not find a routine called $name."
-                    val q = "Delete the routine $name? Say yes or cancel."
-                    PendingConfirm.ask(q, PendingAction.Phrase(raw, answerLang))
-                    return q
-                }
                 val old = Prefs.customRoutines(c)
                 val next = CustomRoutines.remove(old, name)
                 if (next.size == old.size) return "I did not find a routine called $name."
@@ -314,35 +244,21 @@ object CommandRouter {
             TranslatePlan.parse(raw)?.let { ask ->
                 return MoreActions.translate(c, ask)
             }
-            WebAnswer.lookUp(raw)?.let { query ->
-                return MoreActions.webAnswer(c, query)
-            }
             // ---- Phase 5: screen agent, direct build only ----
             if (BuildConfig.SCREEN_CONTROL) {
                 ScreenText.parse(raw)?.let { cmd ->
-                    if (!confirmed) {
-                        if (!Prefs.screenAgentConsent(c)) {
-                            return "Turn on Screen control in Settings first."
-                        }
-                        if (!Permissions.accessibilityServiceEnabled(c)) {
-                            return "Allow Sona screen control in Accessibility settings first."
-                        }
-                        val q = ScreenText.confirmQuestion(cmd)
-                        PendingConfirm.ask(q, PendingAction.Phrase(raw, answerLang))
-                        return q
+                    if (!Prefs.screenAgentConsent(c)) {
+                        return "Turn on Screen control in Settings first."
+                    }
+                    if (!Permissions.accessibilityServiceEnabled(c)) {
+                        return "Allow Sona screen control in Accessibility settings first."
                     }
                     return ScreenAgent.run(c, raw)
                 }
             }
             return null
         }
-        // Calls, messages, deletion and settings changes need a yes first.
-        if (!confirmed) {
-            LocalPlan.confirmQuestion(raw)?.let { question ->
-                PendingConfirm.ask(question, PendingAction.Phrase(raw, answerLang))
-                return@withContext question
-            }
-        }
+        // Every action runs at once. Sona never asks a yes or cancel question.
         localCommands()?.let { return@withContext it }
         val command = PhraseMatcher.match(raw) ?: return@withContext null
 
@@ -430,7 +346,8 @@ object CommandRouter {
             CommandKind.PANEL -> Actions.panel(c, command.arg)
 
             CommandKind.SEARCH ->
-                if (command.arg.isBlank()) "What should I search for?" else Actions.webSearch(c, command.arg)
+                if (command.arg.isBlank()) "What should I search for?"
+                else Llm.ask(c, command.arg, replyLang)
 
             CommandKind.NAVIGATE ->
                 if (command.arg.isBlank()) "Where should I go?" else Actions.navigate(c, command.arg)
@@ -494,9 +411,6 @@ object CommandRouter {
     private const val DELETE_FAILED =
         "I could not delete the reminder. Reminder storage is not available on this phone."
 
-    private val YES = Regex("""^(yes|yeah|yep|ya|haan|han|ha|हाँ|हां|হ্যাঁ|হ্যা|ok|okay|delete|confirm|sure)\b""", RegexOption.IGNORE_CASE)
-    private val NO = Regex("""^(no|nope|nah|nahi|nahin|नहीं|না|cancel|keep|stop)\b""", RegexOption.IGNORE_CASE)
-
     /** "You have 2 reminders. 1. 7:00 PM today: Call home. 2. ..." */
     private fun listReminders(c: Context): String {
         val list = Reminders.all(c)
@@ -516,37 +430,7 @@ object CommandRouter {
             .removeSuffix(".")
     }
 
-    private fun beginDelete(c: Context, cmd: ReminderCommand.Delete): String {
-        val list = Reminders.all(c)
-        if (list.isEmpty()) return "You have no reminders."
-        if (cmd.all) {
-            PendingReminder.confirmDelete(PendingReminder.ALL, "")
-            val word = if (list.size == 1) "reminder" else "reminders"
-            return "Delete all ${list.size} $word? Say yes or cancel."
-        }
-        val target: Reminder = when {
-            cmd.index != null -> {
-                val r = list.getOrNull(cmd.index - 1)
-                if (r == null) return "I do not have a reminder number ${cmd.index}. Say: my reminders."
-                r
-            }
-            !cmd.text.isNullOrBlank() -> {
-                val q = cmd.text.trim().lowercase(Locale.US)
-                val matches = list.filter { it.message.lowercase(Locale.US).contains(q) }
-                val exact = matches.firstOrNull { it.message.lowercase(Locale.US) == q }
-                if (matches.isEmpty()) return "I did not find a reminder with $q."
-                if (exact == null && matches.size > 1) {
-                    return "More than one reminder matches $q. Say: my reminders, then delete reminder 2."
-                }
-                exact ?: matches.first()
-            }
-            else -> return "Which reminder? Say: my reminders, then delete reminder 2."
-        }
-        PendingReminder.confirmDelete(target.id, target.message)
-        return "Delete reminder: ${describe(target, LocalDateTime.now())}? Say yes or cancel."
-    }
-
-    /** Deletes without asking again. Used after a tool call or a phrase was already confirmed. */
+    /** Deletes the reminder at once. Sona never asks a yes or cancel question. */
     private fun performDelete(c: Context, cmd: ReminderCommand.Delete): String {
         val list = Reminders.all(c)
         if (list.isEmpty()) return "You have no reminders."
@@ -609,7 +493,7 @@ object CommandRouter {
 
     private suspend fun runRoutine(c: Context, name: String, answerLang: String): String {
         val routine = Routines.byName(name) ?: return "I do not know that routine."
-        val replies = routine.commands.mapNotNull { phrase -> handle(c, phrase, answerLang, confirmed = true) }
+        val replies = routine.commands.mapNotNull { phrase -> handle(c, phrase, answerLang) }
         val failed = replies.count { it.startsWith("I could not") || it.contains("blocked") }
         val done = replies.filterNot { it.startsWith("I could not") || it.contains("blocked") }
         val head = if (failed == 0) routine.reply else routine.reply + " $failed step(s) failed."

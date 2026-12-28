@@ -13,7 +13,6 @@ class AgentTest {
 
     @After
     fun cleanUp() {
-        PendingConfirm.clear()
         PendingCall.clear()
     }
 
@@ -29,19 +28,6 @@ class AgentTest {
             assertTrue(spec.permission.isNotBlank())
             assertEquals(spec.params.size, spec.params.map { it.name }.distinct().size)
         }
-    }
-
-    @Test
-    fun riskyToolsNeedConfirmation() {
-        assertTrue(ToolRegistry.find("call_contact")!!.needsConfirm)
-        assertTrue(ToolRegistry.find("message_whatsapp")!!.needsConfirm)
-        assertTrue(ToolRegistry.find("delete_reminder")!!.needsConfirm)
-        assertTrue(ToolRegistry.find("block_number")!!.needsConfirm)
-        assertTrue(ToolRegistry.find("set_ringer")!!.needsConfirm)
-        assertTrue(ToolRegistry.find("log_expense")!!.needsConfirm)
-        assertFalse(ToolRegistry.find("set_alarm")!!.needsConfirm)
-        assertFalse(ToolRegistry.find("weather")!!.needsConfirm)
-        assertEquals(RiskLevel.HIGH, ToolRegistry.find("call_contact")!!.risk)
     }
 
     @Test
@@ -139,63 +125,12 @@ class AgentTest {
         assertEquals(MessageIntent("Ritam", ""), MessageParser.parse("message Ritam on whatsapp"))
     }
 
-    // --- confirmation questions ---
-
     @Test
-    fun confirmationForRiskyTools() {
-        val call = ToolCall("call_contact", mapOf("contact" to "Mum"))
-        assertEquals("Call Mum. Say yes or cancel.", ToolRegistry.confirmQuestion(listOf(call)))
-        val msg = ToolCall("message_whatsapp", mapOf("contact" to "Mum", "message" to "I'm late"))
-        assertTrue(ToolRegistry.confirmQuestion(listOf(msg)).contains("I'm late"))
-        val two = listOf(call, ToolCall("set_alarm", mapOf("time" to "6:00")))
-        val q = ToolRegistry.confirmQuestion(two)
-        assertTrue(q.startsWith("I will do this:"))
-        assertTrue(q.endsWith("Say yes or cancel."))
-    }
-
-    @Test
-    fun localConfirmationQuestions() {
-        assertNotNull(LocalPlan.confirmQuestion("block 9876"))
-        assertNotNull(LocalPlan.confirmQuestion("silent"))
-        assertNotNull(LocalPlan.confirmQuestion("spent 250 on lunch"))
-        assertNull(LocalPlan.confirmQuestion("set an alarm for 6"))
-        assertNull(LocalPlan.confirmQuestion("flashlight on"))
-        assertNull(LocalPlan.confirmQuestion("block"))
-    }
-
-    @Test
-    fun callsAndMessagesConfirmAfterTheContactIsChosen() {
-        // No early question before the contact search.
-        assertNull(LocalPlan.confirmQuestion("call Mum"))
-        assertNull(LocalPlan.confirmQuestion("message Mum I'm late"))
-        assertNull(LocalPlan.confirmQuestion("whatsapp Mum"))
-        assertNull(LocalPlan.confirmQuestion("whatsapp call Mum"))
-        // One question after the chosen contact.
+    fun planTextDescribesCallsAndMessages() {
         val call = PlannedStep.Contact(PendingKind.CALL, "Ritam Das", "98765")
-        assertEquals("Call Ritam Das. Say yes or cancel.", PlanText.confirmQuestion(listOf(call)))
+        assertEquals("Call Ritam Das.", PlanText.describe(call))
         val msg = PlannedStep.Contact(PendingKind.WHATSAPP_CHAT, "Mum", "98765", "I'm late")
-        assertEquals(
-            "Send this WhatsApp message to Mum: I'm late. Say yes or cancel.",
-            PlanText.confirmQuestion(listOf(msg))
-        )
-        val two = listOf(call, PlannedStep.Tool(ToolCall("set_alarm", mapOf("time" to "6:00"))))
-        val q = PlanText.confirmQuestion(two)
-        assertTrue(q.startsWith("I will do this:"))
-        assertTrue(q.contains("Call Ritam Das."))
-        assertTrue(q.endsWith("Say yes or cancel."))
-    }
-
-    @Test
-    fun callAloneNeedsNoConfirmationButMessagesDo() {
-        val call = PlannedStep.Contact(PendingKind.CALL, "Ritam", "98765")
-        val msg = PlannedStep.Contact(PendingKind.WHATSAPP_CHAT, "Mum", "98765", "I'm late")
-        assertFalse(PlanText.needsConfirm(listOf(call)))
-        assertTrue(PlanText.needsConfirm(listOf(msg)))
-        assertTrue(
-            PlanText.needsConfirm(
-                listOf(call, PlannedStep.Tool(ToolCall("set_ringer", mapOf("mode" to "silent"))))
-            )
-        )
+        assertEquals("Send this WhatsApp message to Mum: I'm late.", PlanText.describe(msg))
     }
 
     @Test
@@ -209,17 +144,6 @@ class AgentTest {
         assertEquals("hi-IN", saved.lang)
         assertEquals(before, saved.before)
         assertEquals(after, saved.after)
-    }
-
-    @Test
-    fun pendingConfirmYesAndNo() {
-        assertTrue(PendingConfirm.isYes("yes"))
-        assertTrue(PendingConfirm.isYes("Haan"))
-        assertTrue(PendingConfirm.isYes("do it"))
-        assertTrue(PendingConfirm.isNo("cancel"))
-        assertTrue(PendingConfirm.isNo("nahi"))
-        assertFalse(PendingConfirm.isYes("call Mum"))
-        assertFalse(PendingConfirm.isNo("call Mum"))
     }
 
     // --- untrusted data ---

@@ -39,7 +39,6 @@ object Sona {
 
     fun forgetChat() {
         val c = context ?: return
-        PendingConfirm.clear()
         PendingCall.clear()
         PendingReminder.clear()
         MemoryStore.clear(c)

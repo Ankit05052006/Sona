@@ -67,7 +67,8 @@ object PhraseMatcher {
         }
 
         // --- camera ---
-        if (has("photo", "picture", "selfie", "camera")) return Command(CommandKind.CAMERA)
+        if (!AppMatch.isGallery(t) && has("photo", "picture", "selfie", "camera"))
+            return Command(CommandKind.CAMERA)
 
         // --- location ---
         if (has("where am i", "my location", "current location", "gps location") || t == "location")
