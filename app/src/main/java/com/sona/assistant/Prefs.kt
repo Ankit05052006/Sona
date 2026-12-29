@@ -251,6 +251,33 @@ object Prefs {
         sp(c).edit().putBoolean("wake_enabled", v).apply()
     }
 
+    const val FEEDBACK_BEEP = "beep"
+    const val FEEDBACK_VIBRATE = "vibrate"
+    const val FEEDBACK_BOTH = "both"
+    const val SENSITIVITY_LOW = "low"
+    const val SENSITIVITY_NORMAL = "normal"
+    const val SENSITIVITY_HIGH = "high"
+
+    /** Wake word feedback: "beep", "vibrate", or "both". */
+    fun wakeFeedback(c: Context): String {
+        val v = sp(c).getString("wake_feedback", FEEDBACK_BOTH)
+        return if (v == FEEDBACK_BEEP || v == FEEDBACK_VIBRATE) v else FEEDBACK_BOTH
+    }
+
+    fun setWakeFeedback(c: Context, v: String) {
+        sp(c).edit().putString("wake_feedback", v).apply()
+    }
+
+    /** How easily the wake word fires: "low", "normal", or "high". */
+    fun wakeSensitivity(c: Context): String {
+        val v = sp(c).getString("wake_sensitivity", SENSITIVITY_NORMAL)
+        return if (v == SENSITIVITY_LOW || v == SENSITIVITY_HIGH) v else SENSITIVITY_NORMAL
+    }
+
+    fun setWakeSensitivity(c: Context, v: String) {
+        sp(c).edit().putString("wake_sensitivity", v).apply()
+    }
+
     fun rejectUnknown(c: Context): Boolean = sp(c).getBoolean("reject_unknown", false)
 
     fun setRejectUnknown(c: Context, v: Boolean) {

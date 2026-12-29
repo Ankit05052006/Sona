@@ -1,5 +1,6 @@
 package com.sona.assistant
 
+import android.Manifest
 import android.os.Bundle
 import android.service.voice.VoiceInteractionService
 import android.service.voice.VoiceInteractionSession
@@ -11,6 +12,12 @@ class SonaVoiceInteractionService : VoiceInteractionService() {
     override fun onCreate() {
         super.onCreate()
         Sona.init(applicationContext)
+        // As the default assistant, start the wake word on its own when the phone starts it.
+        if (Prefs.wakeEnabled(applicationContext) &&
+            Permissions.granted(applicationContext, Manifest.permission.RECORD_AUDIO)
+        ) {
+            WakeService.start(applicationContext)
+        }
     }
 
     /** The user long-pressed the home button while the phone is locked. */

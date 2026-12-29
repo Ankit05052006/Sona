@@ -2,6 +2,7 @@ package com.sona.assistant
 
 import android.Manifest
 import android.content.Intent
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
@@ -51,6 +52,8 @@ fun SettingsDialog(onClose: () -> Unit, onLargeTextChange: ((Boolean) -> Unit)? 
     var speechRate by remember { mutableStateOf(Prefs.speechRate(ctx)) }
     var rejectUnknown by remember { mutableStateOf(Prefs.rejectUnknown(ctx)) }
     var wake by remember { mutableStateOf(Prefs.wakeEnabled(ctx)) }
+    var wakeFeedback by remember { mutableStateOf(Prefs.wakeFeedback(ctx)) }
+    var wakeSensitivity by remember { mutableStateOf(Prefs.wakeSensitivity(ctx)) }
     var localOnly by remember { mutableStateOf(Prefs.localOnly(ctx)) }
     var reduceMotion by remember { mutableStateOf(Prefs.reduceMotion(ctx)) }
     var largeText by remember { mutableStateOf(Prefs.largeText(ctx)) }
@@ -73,6 +76,8 @@ fun SettingsDialog(onClose: () -> Unit, onLargeTextChange: ((Boolean) -> Unit)? 
         speechRate = Prefs.speechRate(ctx)
         rejectUnknown = Prefs.rejectUnknown(ctx)
         wake = Prefs.wakeEnabled(ctx)
+        wakeFeedback = Prefs.wakeFeedback(ctx)
+        wakeSensitivity = Prefs.wakeSensitivity(ctx)
         localOnly = Prefs.localOnly(ctx)
         reduceMotion = Prefs.reduceMotion(ctx)
         largeText = Prefs.largeText(ctx)
@@ -94,6 +99,9 @@ fun SettingsDialog(onClose: () -> Unit, onLargeTextChange: ((Boolean) -> Unit)? 
         }
     }
     val overlayLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { refresh++ }
+    val fullScreenLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { refresh++ }
     val batteryLauncher = rememberLauncherForActivityResult(
@@ -148,12 +156,16 @@ fun SettingsDialog(onClose: () -> Unit, onLargeTextChange: ((Boolean) -> Unit)? 
         Prefs.setPreferOfflineSpeech(ctx, offlineSpeech)
         Prefs.setRejectUnknown(ctx, rejectUnknown)
         Prefs.setWakeEnabled(ctx, wake)
+        val sensitivityChanged = wakeSensitivity != Prefs.wakeSensitivity(ctx)
+        Prefs.setWakeFeedback(ctx, wakeFeedback)
+        Prefs.setWakeSensitivity(ctx, wakeSensitivity)
         Prefs.setLocalOnly(ctx, localOnly)
         Prefs.setReduceMotion(ctx, reduceMotion)
         Prefs.setLanguage(ctx, language)
         SpeechOut.setLanguage(language)
-        if (wake && Permissions.granted(ctx, Manifest.permission.RECORD_AUDIO)) WakeService.start(ctx)
-        else WakeService.stop(ctx)
+        if (wake && Permissions.granted(ctx, Manifest.permission.RECORD_AUDIO)) {
+            if (sensitivityChanged) WakeService.reload(ctx) else WakeService.start(ctx)
+        } else WakeService.stop(ctx)
     }
 
     fun finish() {
@@ -373,13 +385,61 @@ fun SettingsDialog(onClose: () -> Unit, onLargeTextChange: ((Boolean) -> Unit)? 
                 }
 
                 if (wake) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Wake feedback", color = Mist, fontSize = 13.sp)
+                            Text(
+                                when (wakeFeedback) {
+                                    Prefs.FEEDBACK_BEEP -> "Beep only"
+                                    Prefs.FEEDBACK_VIBRATE -> "Vibration only"
+                                    else -> "Beep and vibration"
+                                },
+                                color = Color(0xFF8FB3B8),
+                                fontSize = 11.sp
+                            )
+                        }
+                        TextButton(onClick = {
+                            wakeFeedback = when (wakeFeedback) {
+                                Prefs.FEEDBACK_BOTH -> Prefs.FEEDBACK_BEEP
+                                Prefs.FEEDBACK_BEEP -> Prefs.FEEDBACK_VIBRATE
+                                else -> Prefs.FEEDBACK_BOTH
+                            }
+                        }) {
+                            Text("Change", fontSize = 12.sp)
+                        }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Wake sensitivity", color = Mist, fontSize = 13.sp)
+                            Text(
+                                when (wakeSensitivity) {
+                                    Prefs.SENSITIVITY_HIGH -> "High. Hears softer voices. More false wakes."
+                                    Prefs.SENSITIVITY_LOW -> "Low. Fewer false wakes. Needs a clearer voice."
+                                    else -> "Normal. Good for most rooms."
+                                },
+                                color = Color(0xFF8FB3B8),
+                                fontSize = 11.sp
+                            )
+                        }
+                        TextButton(onClick = {
+                            wakeSensitivity = when (wakeSensitivity) {
+                                Prefs.SENSITIVITY_NORMAL -> Prefs.SENSITIVITY_HIGH
+                                Prefs.SENSITIVITY_HIGH -> Prefs.SENSITIVITY_LOW
+                                else -> Prefs.SENSITIVITY_NORMAL
+                            }
+                        }) {
+                            Text("Change", fontSize = 12.sp)
+                        }
+                    }
                     val overlayOk = Permissions.canOpenFromBackground(ctx)
                     val batteryOk = Permissions.ignoresBatteryOptimisation(ctx)
                     Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text("Open from background", color = Mist, fontSize = 13.sp)
                             Text(
-                                if (overlayOk)
+                                if (overlayOk && Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM)
+                                    "On. Sona shows a tiny hidden window when it opens the screen from the background."
+                                else if (overlayOk)
                                     "On. Sona can open the screen and the dialer from the background."
                                 else
                                     "Off. Android blocks Sona from opening the screen or the dialer from the background. Turn on Display over other apps for Sona.",
@@ -393,6 +453,30 @@ fun SettingsDialog(onClose: () -> Unit, onLargeTextChange: ((Boolean) -> Unit)? 
                                 catch (_: Exception) { Permissions.openOverlaySettings(ctx) }
                             }) {
                                 Text("Allow", fontSize = 12.sp)
+                            }
+                        }
+                    }
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                        val fullScreenOk = Permissions.canOpenOverLock(ctx)
+                        Row(Modifier.fillMaxWidth().padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Full-screen alerts", color = Mist, fontSize = 13.sp)
+                                Text(
+                                    if (fullScreenOk)
+                                        "On. Sona can open over the lock screen when Android blocks a normal open."
+                                    else
+                                        "Off. Turn on Full-screen notifications so Sona can open over the lock screen.",
+                                    color = if (fullScreenOk) Color(0xFF8FB3B8) else Color(0xFFFFB86B),
+                                    fontSize = 11.sp
+                                )
+                            }
+                            if (!fullScreenOk) {
+                                TextButton(onClick = {
+                                    try { fullScreenLauncher.launch(Permissions.fullScreenIntent(ctx)) }
+                                    catch (_: Exception) { Permissions.openFullScreenSettings(ctx) }
+                                }) {
+                                    Text("Allow", fontSize = 12.sp)
+                                }
                             }
                         }
                     }

@@ -8,7 +8,7 @@ import com.k2fsa.sherpa.onnx.KeywordSpotterConfig
 import com.k2fsa.sherpa.onnx.OnlineModelConfig
 import com.k2fsa.sherpa.onnx.OnlineTransducerModelConfig
 
-/** On-device keyword spotter for "Hey Sona" and "Sona". */
+/** On-device keyword spotter for "Hey Sona", "OK Sona" and "Okay Sona". */
 object WakeKws {
     private const val TAG = "SonaWakeKws"
     const val DIR = "sona_kws"
@@ -19,6 +19,8 @@ object WakeKws {
     private const val JOINER = "$DIR/joiner-epoch-12-avg-2-chunk-16-left-64.int8.onnx"
     private const val TOKENS = "$DIR/tokens.txt"
     private const val KEYWORDS = "$DIR/keywords.txt"
+    private const val KEYWORDS_HIGH = "$DIR/keywords_high.txt"
+    private const val KEYWORDS_LOW = "$DIR/keywords_low.txt"
     private const val STRICT_KEYWORDS = "$DIR/keywords_strict.txt"
     private const val BARGE_KEYWORDS = "$DIR/barge_keywords.txt"
 
@@ -28,25 +30,25 @@ object WakeKws {
         JOINER.substringAfterLast('/'),
         "tokens.txt",
         "keywords.txt",
+        "keywords_high.txt",
+        "keywords_low.txt",
         "keywords_strict.txt",
         "barge_keywords.txt"
     )
 
-    val keywordLines: List<String> = listOf(
-        "▁HE Y ▁SO N A :5.0 #0.05",
-        "▁SO N A :5.0 #0.04",
-        "▁O K ▁SO N A :4.5 #0.05",
-        "▁OKAY ▁SO N A :4.5 #0.05"
+    private fun phraseLines(heyThreshold: String, okThreshold: String): List<String> = listOf(
+        "▁HE Y ▁SO N A :2.0 #$heyThreshold",
+        "▁O K ▁SO N A :2.0 #$okThreshold",
+        "▁OKAY ▁SO N A :2.0 #$okThreshold"
     )
 
-    val bargeKeywordLines: List<String> = listOf("▁HE Y ▁SO N A :4.0 #0.12")
-
-    val strictKeywordLines: List<String> = listOf(
-        "▁HE Y ▁SO N A :4.0 #0.12",
-        "▁SO N A :4.0 #0.10",
-        "▁O K ▁SO N A :3.5 #0.12",
-        "▁OKAY ▁SO N A :3.5 #0.12"
-    )
+    // Trigger thresholds near the model default (0.25). Lower values fire on background voices.
+    // High sensitivity fires more easily. Low sensitivity needs a clearer voice.
+    val keywordLines: List<String> = phraseLines("0.22", "0.20")
+    val highKeywordLines: List<String> = phraseLines("0.16", "0.15")
+    val lowKeywordLines: List<String> = phraseLines("0.33", "0.30")
+    val strictKeywordLines: List<String> = phraseLines("0.35", "0.32")
+    val bargeKeywordLines: List<String> = listOf("▁HE Y ▁SO N A :2.0 #0.35")
 
     fun create(c: Context, bargeOnly: Boolean = false): KeywordSpotter {
         val config = KeywordSpotterConfig(
@@ -59,11 +61,16 @@ object WakeKws {
                 provider = "cpu",
                 modelType = "zipformer2"
             ),
-            maxActivePaths = 8,
+            maxActivePaths = 4,
             keywordsFile = if (bargeOnly) BARGE_KEYWORDS
-            else if (Prefs.wakeStrict(c)) STRICT_KEYWORDS else KEYWORDS,
-            keywordsScore = 4.0f,
-            keywordsThreshold = 0.08f,
+            else if (Prefs.wakeStrict(c)) STRICT_KEYWORDS
+            else when (Prefs.wakeSensitivity(c)) {
+                Prefs.SENSITIVITY_HIGH -> KEYWORDS_HIGH
+                Prefs.SENSITIVITY_LOW -> KEYWORDS_LOW
+                else -> KEYWORDS
+            },
+            keywordsScore = 1.5f,
+            keywordsThreshold = 0.25f,
             numTrailingBlanks = 2
         )
         return KeywordSpotter(assetManager = c.assets, config = config)
@@ -89,7 +96,7 @@ object WakeKws {
     }
 
     const val TARGET_RMS = 0.06f
-    const val MAX_GAIN = 8f
+    const val MAX_GAIN = 2f
     private const val MIN_SPEECH_RMS = 0.0008f
     private const val NOISE_FLOOR_START = 0.004f
     private const val SPEECH_GATE = 2.0f
@@ -149,5 +156,4 @@ object WakeKws {
         false
     }
 
-    fun strictKeywordLinesForTest(): List<String> = strictKeywordLines
 }

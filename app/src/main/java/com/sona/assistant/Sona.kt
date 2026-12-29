@@ -224,11 +224,12 @@ object Sona {
         if (_state.value == SonaState.SPEAKING) startListening()
     }
 
-    fun startListening() {
+    fun startListening(fromWake: Boolean = false) {
         val c = context ?: return
         FindPhone.stop()
         WakeService.instance?.pauseLoop()
         SpeechOut.stop()
+        if (!fromWake) WakeFeedback.listening(c)
         if (speechIn == null) {
             speechIn = SpeechIn(
                 context = c,

@@ -1,6 +1,7 @@
 package com.sona.assistant
 
 import android.Manifest
+import android.app.NotificationManager
 import android.app.role.RoleManager
 import android.content.Context
 import android.content.Intent
@@ -180,6 +181,30 @@ object Permissions {
             Log.w(TAG, "battery check failed", e)
             false
         }
+
+    /** True when Sona can show a full-screen alert that opens Sona over the lock screen. */
+    fun canOpenOverLock(c: Context): Boolean =
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) true
+        else try {
+            c.getSystemService(NotificationManager::class.java)?.canUseFullScreenIntent() == true
+        } catch (e: Exception) {
+            Log.w(TAG, "full-screen check failed", e)
+            false
+        }
+
+    /** The screen where the user turns on full-screen notifications for Sona (Android 14+). */
+    fun fullScreenIntent(c: Context): Intent =
+        Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:" + c.packageName))
+
+    /** Opens the full-screen notification setting for Sona with fallbacks for other phones. */
+    fun openFullScreenSettings(c: Context) {
+        val tries = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            listOf(fullScreenIntent(c), appDetailsIntent(c))
+        } else {
+            listOf(appDetailsIntent(c))
+        }
+        startFirst(c, tries)
+    }
 
     /** The screen where the user turns on "Display over other apps" for Sona. */
     fun overlayIntent(c: Context): Intent =

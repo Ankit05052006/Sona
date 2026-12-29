@@ -71,7 +71,7 @@ class WakeService : Service() {
         )
         val notification = NotificationCompat.Builder(this, CHANNEL)
             .setContentTitle("Sona is ready for \"Hey Sona\"")
-            .setContentText("Say \"Hey Sona\", \"Sona\", or \"OK Sona\" to wake me. Tap to open Sona.")
+            .setContentText("Say \"Hey Sona\" or \"OK Sona\" to wake me. Tap to open Sona.")
             .setSmallIcon(R.drawable.ic_mic)
             .setContentIntent(open)
             .setOngoing(true)
@@ -82,6 +82,8 @@ class WakeService : Service() {
             running = true
         } catch (e: Exception) {
             Log.w(TAG, "startForeground failed", e)
+            // Android blocked the microphone service in the background. Ask the user to tap.
+            if (Prefs.wakeEnabled(this)) notifyRestartNeeded(this)
             stopSelf()
             return START_NOT_STICKY
         }
@@ -137,6 +139,7 @@ class WakeService : Service() {
         var rec: AudioRecord? = null
         var failure: Throwable? = null
         var modelFailed = false
+        var woke = false
         try {
             try {
                 engine = WakeKws.create(this, bargeOnly = barge)
@@ -150,17 +153,30 @@ class WakeService : Service() {
             )
             if (minBytes <= 0) throw IllegalStateException("microphone buffer not available")
             // While Sona speaks, the communication source can use echo cancellation.
-            val source = if (barge) MediaRecorder.AudioSource.VOICE_COMMUNICATION
-                else MediaRecorder.AudioSource.VOICE_RECOGNITION
-            rec = AudioRecord(
-                source,
-                WakeKws.SAMPLE_RATE,
-                AudioFormat.CHANNEL_IN_MONO,
-                AudioFormat.ENCODING_PCM_16BIT,
-                maxOf(minBytes * 2, 1600 * 2 * 2)
-            )
+            // Some phones refuse VOICE_RECOGNITION in the background, so fall back to MIC.
+            val sources = if (barge) intArrayOf(MediaRecorder.AudioSource.VOICE_COMMUNICATION)
+                else intArrayOf(MediaRecorder.AudioSource.VOICE_RECOGNITION, MediaRecorder.AudioSource.MIC)
+            val bufferSize = maxOf(minBytes * 2, 1600 * 2 * 2)
+            for (source in sources) {
+                val candidate = try {
+                    AudioRecord(
+                        source,
+                        WakeKws.SAMPLE_RATE,
+                        AudioFormat.CHANNEL_IN_MONO,
+                        AudioFormat.ENCODING_PCM_16BIT,
+                        bufferSize
+                    )
+                } catch (_: Exception) {
+                    null
+                }
+                if (candidate != null && candidate.state == AudioRecord.STATE_INITIALIZED) {
+                    rec = candidate
+                    break
+                }
+                try { candidate?.release() } catch (_: Exception) {}
+            }
+            if (rec == null) throw IllegalStateException("microphone not ready")
             recorder = rec
-            if (rec.state != AudioRecord.STATE_INITIALIZED) throw IllegalStateException("microphone not ready")
             rec.startRecording()
             val pcm = ShortArray(1600) // 100 ms at 16 kHz
             val samples = FloatArray(pcm.size)
@@ -191,16 +207,17 @@ class WakeService : Service() {
                         engine.reset(stream)
                         if (WakeKws.isWakeResult(result.keyword)) {
                             Log.i(TAG, "wake word heard: " + result.keyword)
-                            handler.post { wake() }
-                            return
+                            woke = true
+                            break
                         }
                     }
                 }
+                if (woke) break
             }
         } catch (e: Throwable) {
             failure = e
         } finally {
-            // Free the microphone and the model first. Only after that report an error or retry.
+            // Free the microphone and the model before reporting an error or retry.
             if (recorder === rec) recorder = null
             try { rec?.stop() } catch (_: Exception) {}
             try { rec?.release() } catch (_: Exception) {}
@@ -208,13 +225,18 @@ class WakeService : Service() {
             try { engine?.release() } catch (_: Exception) {}
             listening = false
         }
+        // The microphone is free now, so Sona can start listening at once.
+        if (woke) {
+            handler.post { wake() }
+            return
+        }
         val e = failure ?: return
         if (barge) {
             // The reply ended or the user interrupted. Do not stop the wake service for this.
             Log.w(TAG, "barge listener failed", e)
             return
         }
-                                    Log.w(TAG, "wake listener failed", e)
+        Log.w(TAG, "wake listener failed", e)
         val modelProblem = modelFailed || !WakeKws.modelPresent(this)
         if (modelProblem) {
             // The model is missing or broken. Retrying cannot fix it, so show why and stop.
@@ -290,6 +312,7 @@ class WakeService : Service() {
         paused = true
         handler.removeCallbacksAndMessages(null)
         stopEngine()
+        WakeFeedback.wakeHeard(this)
         wakeScreen()
         val open = Intent(this, MainActivity::class.java).apply {
             addFlags(
@@ -298,6 +321,15 @@ class WakeService : Service() {
                     Intent.FLAG_ACTIVITY_CLEAR_TOP
             )
             putExtra(EXTRA_WAKE, true)
+        }
+        // Android 15 and 16 need a visible overlay window to open the screen from the background.
+        if (!AppForeground.visible) {
+            val overlayShown = Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM &&
+                OverlayWindow.showBrief(this)
+            // Without the overlay window, a full-screen alert opens Sona when the normal open is blocked.
+            if (!overlayShown && !Permissions.canOpenFromBackground(this)) {
+                notifyAlert(this, "Sona heard you", "Opening Sona…", fullScreen = true)
+            }
         }
         // Android can silently block this launch. Check that the screen really opened.
         val myToken = ++uiToken
@@ -309,13 +341,14 @@ class WakeService : Service() {
         checkHandler.postDelayed({
             if (myToken == uiToken && !AppForeground.visible) onOpenBlocked()
         }, 4000L)
-        Sona.startListening()
+        Sona.startListening(fromWake = true)
     }
 
     /** Called when Sona comes to the screen, so the block check can stand down. */
     fun onUiShown() {
         uiToken++
         checkHandler.removeCallbacksAndMessages(null)
+        OverlayWindow.remove(this)
         try {
             getSystemService(NotificationManager::class.java)?.cancel(ALERT_ID)
         } catch (_: Exception) {
@@ -400,6 +433,14 @@ class WakeService : Service() {
         super.onDestroy()
     }
 
+    /** The app was swiped away from recent apps. Keep listening, so the wake word still opens Sona. */
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        super.onTaskRemoved(rootIntent)
+        if (Prefs.wakeEnabled(this) && micGranted()) {
+            start(applicationContext)
+        }
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     companion object {
@@ -421,22 +462,24 @@ class WakeService : Service() {
          * Ask the wake word service to run. onStartCommand decides whether it may listen now.
          * If Sona is already listening, thinking, or speaking, the service stays paused.
          */
-                fun start(c: Context) {
+        fun start(c: Context): Boolean {
             val inst = instance
             if (inst != null && running) {
                 // If the loop was left paused, wake it up again.
                 inst.resumeLoop()
-                return
+                return true
             }
-            try {
+            return try {
                 ContextCompat.startForegroundService(c, Intent(c, WakeService::class.java))
+                true
             } catch (e: Exception) {
                 Log.w(TAG, "wake service start failed", e)
+                false
             }
         }
 
         /** High-priority notification for a clear message when something needs the user. */
-        fun notifyAlert(c: Context, title: String, text: String) {
+        fun notifyAlert(c: Context, title: String, text: String, fullScreen: Boolean = false) {
             try {
                 val manager = c.getSystemService(NotificationManager::class.java) ?: return
                 manager.createNotificationChannel(
@@ -453,6 +496,8 @@ class WakeService : Service() {
                                 Intent.FLAG_ACTIVITY_SINGLE_TOP or
                                 Intent.FLAG_ACTIVITY_CLEAR_TOP
                         )
+                        // Only a wake alert should start listening at once.
+                        if (fullScreen) putExtra(EXTRA_WAKE, true)
                     },
                     PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
                 )
@@ -464,6 +509,7 @@ class WakeService : Service() {
                     .setContentIntent(open)
                     .setAutoCancel(true)
                     .setPriority(NotificationCompat.PRIORITY_HIGH)
+                    .apply { if (fullScreen) setFullScreenIntent(open, true) }
                     .build()
                 manager.notify(ALERT_ID, n)
             } catch (e: Exception) {

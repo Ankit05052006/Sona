@@ -18,9 +18,11 @@ class WakeKwsTest {
         assertTrue("keywords.txt is missing", file != null)
         val lines = file!!.readLines().map { it.trim() }.filter { it.isNotEmpty() }
         assertEquals(lines, WakeKws.keywordLines)
-        assertTrue(WakeKws.keywordLines.any { it.startsWith("▁SO N A") })
+        assertTrue(WakeKws.keywordLines.any { it.startsWith("▁HE Y ▁SO N A") })
         assertTrue(WakeKws.keywordLines.any { it.startsWith("▁O K ▁SO N A") })
         assertTrue(WakeKws.keywordLines.any { it.startsWith("▁OKAY ▁SO N A") })
+        // The bare word "Sona" is left out, because background talk wakes it.
+        assertFalse(WakeKws.keywordLines.any { it.substringBefore(':').trim() == "▁SO N A" })
     }
 
         @Test
@@ -31,17 +33,32 @@ class WakeKwsTest {
         ).firstOrNull { it.exists() }
         assertTrue("keywords_strict.txt is missing", file != null)
         val lines = file!!.readLines().map { it.trim() }.filter { it.isNotEmpty() }
-        assertEquals(lines, WakeKws.strictKeywordLinesForTest())
+        assertEquals(lines, WakeKws.strictKeywordLines)
     }
 
     @Test
     fun strictKeywordLinesContent() {
-        val lines = WakeKws.strictKeywordLinesForTest()
-        assertEquals(4, lines.size)
+        val lines = WakeKws.strictKeywordLines
+        assertEquals(3, lines.size)
         assertTrue(lines.any { it.startsWith("▁HE Y ▁SO N A") })
-        assertTrue(lines.any { it.startsWith("▁SO N A") })
         assertTrue(lines.any { it.startsWith("▁O K ▁SO N A") })
         assertTrue(lines.any { it.startsWith("▁OKAY ▁SO N A") })
+        assertFalse(lines.any { it.substringBefore(':').trim() == "▁SO N A" })
+    }
+
+    @Test
+    fun highAndLowKeywordLinesMatchTheAssetFiles() {
+        for ((name, lines) in listOf("keywords_high.txt" to WakeKws.highKeywordLines, "keywords_low.txt" to WakeKws.lowKeywordLines)) {
+            val file = listOf(File("src/main/assets/sona_kws/$name"), File("app/src/main/assets/sona_kws/$name"))
+                .firstOrNull { it.exists() }
+            assertTrue("$name is missing", file != null)
+            assertEquals(lines, file!!.readLines().map { it.trim() }.filter { it.isNotEmpty() })
+        }
+        // High sensitivity fires more easily than normal. Low sensitivity fires less easily.
+        val high = WakeKws.highKeywordLines.first().substringAfter('#').trim().toFloat()
+        val normal = WakeKws.keywordLines.first().substringAfter('#').trim().toFloat()
+        val low = WakeKws.lowKeywordLines.first().substringAfter('#').trim().toFloat()
+        assertTrue(high < normal && normal < low)
     }
 
     @Test
@@ -53,6 +70,16 @@ class WakeKwsTest {
         assertTrue("barge_keywords.txt is missing", file != null)
         val lines = file!!.readLines().map { it.trim() }.filter { it.isNotEmpty() }
         assertEquals(WakeKws.bargeKeywordLines, lines)
+    }
+
+    @Test
+    fun keywordsNeedAClearPhraseAndACloseMatch() {
+        for (line in WakeKws.keywordLines + WakeKws.bargeKeywordLines) {
+            val keyword = line.substringBefore(':').trim()
+            val threshold = line.substringAfter('#').trim().toFloat()
+            assertFalse(keyword == "▁SO N A")
+            assertTrue(threshold >= 0.2f)
+        }
     }
 
     @Test
@@ -107,11 +134,11 @@ class WakeKwsTest {
         val level = WakeKws.rms(quiet)
         var state = WakeKws.GainState()
         repeat(8) { state = WakeKws.nextGain(state, level) }
-        assertTrue(state.gain > 2f)
+        assertTrue(state.gain > 1.5f)
         val out = FloatArray(1600)
         WakeKws.amplify(quiet, 1600, state.gain, out)
         val outRms = kotlin.math.sqrt(out.sumOf { (it * it).toDouble() } / 1600).toFloat()
-        assertTrue(outRms > level * 2f)
+        assertTrue(outRms > level * 1.5f)
         // A short gap between words holds the gain. A long silence drops it back to 1.
         var held = WakeKws.nextGain(state, 0f)
         assertTrue(held.gain > 1f)
